@@ -1,0 +1,49 @@
+name: Alcheire CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest ]
+        python-version: [ "3.10", "3.12" ]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check repo hygiene (no tracked runtime JSONs)
+        run: |
+          python -c "import subprocess, sys; tracked = set(subprocess.check_output(['git', 'ls-files'], text=True).splitlines()); bad = sorted(tracked & {'library_config.json', 'user_state.json', 'enriched_cache.json', 'news_cache.json', 'aniskip_cache.json', 'ai_config.json', 'anilist_config.json'}); print('Tracked runtime files:', bad) if bad else print('Repo hygiene OK'); sys.exit(1 if bad else 0)"
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check JS syntax
+        run: node -e "const fs=require('fs'), cp=require('child_process'); for(const f of fs.readdirSync('static/js').filter(x=>x.endsWith('.js'))) cp.execFileSync(process.execPath, ['--check', 'static/js/'+f], {stdio:'inherit'})"
+
+      - name: Verify standalone HTML parity
+        run: python -B scripts/build_standalone.py --check
+
+      - name: Run system health & security audit
+        run: python -B verify_system.py
+
+      - name: Run unit & integration test suite
+        run: python -B tests/run_all_tests.py

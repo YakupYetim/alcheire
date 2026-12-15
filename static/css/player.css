@@ -1,0 +1,376 @@
+    /* Video Player Scrub Bar */
+    .scrub-container {
+      position: relative;
+      height: 6px;
+      cursor: pointer;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.15);
+      transition: height 0.15s ease;
+    }
+    .scrub-container:hover {
+      height: 8px;
+    }
+    .scrub-progress {
+      height: 100%;
+      background: var(--accent-color);
+      border-radius: 9999px;
+      position: relative;
+    }
+    .scrub-buffer {
+      height: 100%;
+      background: rgba(255, 255, 255, 0.25);
+      border-radius: 9999px;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    /* Smart Scrub Bar Markers & Hover Preview */
+    .scrub-markers-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      overflow: visible;
+    }
+    .scrub-range-band {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: 9999px;
+      pointer-events: none;
+    }
+    .scrub-range-band.op {
+      background: rgba(212, 212, 216, 0.48);
+    }
+    .scrub-range-band.ed {
+      background: rgba(245, 158, 11, 0.55);
+    }
+    .scrub-ab-band {
+      position: absolute;
+      top: -1px;
+      bottom: -1px;
+      background: rgba(16, 185, 129, 0.45);
+      border-left: 2px solid #34d399;
+      border-right: 2px solid #34d399;
+      pointer-events: none;
+      z-index: 13;
+    }
+    .scrub-ab-tick {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      padding: 0 3px;
+      height: 14px;
+      line-height: 14px;
+      border-radius: 3px;
+      background: #10b981;
+      color: #052e16;
+      font-size: 8px;
+      font-weight: 800;
+      font-family: ui-monospace, monospace;
+      pointer-events: none;
+      z-index: 16;
+    }
+    .scrub-marker-dot {
+      position: absolute;
+      top: 50%;
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      transform: translate(-50%, -50%);
+      border: 1.5px solid #090A0D;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.14s ease;
+      z-index: 14;
+    }
+    .scrub-marker-dot:hover {
+      transform: translate(-50%, -50%) scale(1.45);
+    }
+    .scrub-marker-dot.note {
+      background: #fbbf24;
+    }
+    .scrub-marker-dot.shot {
+      background: #34d399;
+    }
+    .scrub-marker-dot.anchor {
+      background: #f43f5e;
+      box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.35);
+      width: 10px;
+      height: 10px;
+      z-index: 15;
+    }
+    /* Double-Tap Mobile Touch Zone Indicator */
+    #mainVideo,
+    #centerPlayOverlay {
+      touch-action: manipulation;
+    }
+    .ash-dtap-pill {
+      opacity: 0;
+      transform: translateY(-50%) scale(0.92);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+    .ash-dtap-pill.active,
+    .ash-dtap-pill.show {
+      opacity: 1;
+      transform: translateY(-50%) scale(1);
+    }
+
+    /* Hardware Overlay & Idle Fullscreen Battery Optimization */
+    #playerContainer.ash-user-idle,
+    #playerContainer.ash-user-idle *,
+    #playerContainer:not(.ash-controls-visible),
+    #playerContainer:not(.ash-controls-visible) * {
+      cursor: none !important;
+    }
+    #playerContainer #sleepWarningBanner,
+    #playerContainer #sleepWarningBanner *,
+    #playerContainer #seekUndoFloatPill,
+    #playerContainer #seekUndoFloatPill *,
+    #playerContainer #screenLockUnlockPill,
+    #playerContainer #screenLockUnlockPill *,
+    #playerContainer.ash-lock-hint-visible,
+    #playerContainer.ash-lock-hint-visible * {
+      cursor: auto !important;
+    }
+    #playerContainer #sleepWarningBanner button,
+    #playerContainer #seekUndoFloatPill button,
+    #playerContainer #screenLockUnlockPill button,
+    #playerContainer #screenLockUnlockPill button * {
+      cursor: pointer !important;
+    }
+    #playerContainer #centerPlayOverlay {
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      transition: background-color 0.2s ease;
+    }
+    #playerContainer.ash-user-idle #playerControls,
+    #playerContainer.ash-user-idle #centerPlayIcon {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    #playerContainer.ash-user-idle #centerPlayOverlay,
+    #playerContainer:not(.ash-controls-visible) #centerPlayOverlay {
+      background-color: transparent !important;
+    }
+
+    #playerContainer:not(.ash-controls-visible) #playerControls,
+    #playerContainer:not(.ash-controls-visible) #centerPlayIcon {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    #playerContainer.ash-controls-visible:not(.ash-user-idle) #playerControls,
+    #playerContainer.ash-controls-visible:not(.ash-user-idle) #centerPlayIcon {
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+    }
+    #playerContainer.ash-controls-visible:not(.ash-user-idle) #centerPlayOverlay {
+      background-color: rgba(0, 0, 0, 0.2) !important;
+    }
+    #playerContainer.ash-screen-locked #playerControls,
+    #playerContainer.ash-screen-locked #centerPlayIcon,
+    #playerContainer.ash-screen-locked #aniSkipFloatBtn,
+    #playerContainer.ash-screen-locked #upNextEarlyCard,
+    #playerContainer.ash-screen-locked #seekUndoFloatPill {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    #playerContainer.ash-screen-locked #centerPlayOverlay {
+      background-color: transparent !important;
+    }
+    #playerContainer.ash-force-landscape,
+    #playerContainer.ash-force-landscape-reverse {
+      position: fixed !important;
+      top: 50% !important;
+      left: 50% !important;
+      width: 100vh !important;
+      width: 100dvh !important;
+      height: 100vw !important;
+      height: 100dvw !important;
+      max-width: none !important;
+      max-height: none !important;
+      aspect-ratio: auto !important;
+      border-radius: 0 !important;
+      z-index: 9999 !important;
+      background: #000000 !important;
+    }
+    #playerContainer.ash-force-landscape {
+      transform: translate(-50%, -50%) rotate(90deg) !important;
+    }
+    #playerContainer.ash-force-landscape-reverse {
+      transform: translate(-50%, -50%) rotate(-90deg) !important;
+    }
+    @media (max-width: 639px) {
+      .ash-touch-target {
+        min-height: 36px;
+      }
+      #playerControls button,
+      #playerControls select {
+        min-height: 30px;
+      }
+    }
+    @media (max-width: 399px) {
+      #playerControls {
+        padding-left: 0.3rem;
+        padding-right: 0.3rem;
+      }
+      #playerControls #playerControlsRightGroup {
+        gap: 2px;
+      }
+      #playerControls button {
+        min-width: 24px;
+        padding-left: 2.5px;
+        padding-right: 2.5px;
+      }
+      #playerControls #timeDisplay {
+        font-size: 9.5px;
+        margin-left: 2px;
+      }
+      #playerControls #rewindSkipBtn,
+      #playerControls #forwardSkipBtn {
+        font-size: 9.5px;
+      }
+      #playerControls #skipOpeningBtn {
+        font-size: 9px;
+        padding-left: 4px;
+        padding-right: 4px;
+        gap: 2px;
+      }
+      #playerControls #speedSelect {
+        min-width: 38px;
+        font-size: 9.5px;
+        padding-left: 2px;
+        padding-right: 2px;
+      }
+    }
+    @media (max-height: 500px) {
+      #subtitlePopover,
+      #capturePopover,
+      #toolsPopover,
+      #playerSettingsPopover {
+        max-height: calc(100vh - 5.5rem) !important;
+      }
+      #playerControls {
+        padding-top: 0.35rem;
+        padding-bottom: 0.35rem;
+      }
+    }
+    #playerContainer.ash-force-landscape #subtitlePopover,
+    #playerContainer.ash-force-landscape-reverse #subtitlePopover,
+    #playerContainer.ash-force-landscape #capturePopover,
+    #playerContainer.ash-force-landscape-reverse #capturePopover,
+    #playerContainer.ash-force-landscape #toolsPopover,
+    #playerContainer.ash-force-landscape-reverse #toolsPopover,
+    #playerContainer.ash-force-landscape #playerSettingsPopover,
+    #playerContainer.ash-force-landscape-reverse #playerSettingsPopover {
+      max-height: calc(100vw - 5rem) !important;
+    }
+    .ash-bar-item-hidden {
+      display: none !important;
+    }
+    /* Size-aware player control bar layout based on player width (not viewport width) */
+    #playerControls {
+      container-name: ashcontrols;
+      container-type: inline-size;
+    }
+    .ash-ctrl-wide-label {
+      display: none;
+    }
+    #volumeSlider {
+      display: none;
+    }
+    @container ashcontrols (min-width: 680px) {
+      #playerControlsRow {
+        flex-wrap: nowrap;
+        gap: 0.35rem;
+      }
+      #playerControlsLeftGroup,
+      #playerControlsRightGroup {
+        width: auto;
+        flex-shrink: 0;
+      }
+      #playerControlsRightGroup {
+        margin-inline-start: auto;
+        justify-content: flex-end;
+      }
+    }
+    @container ashcontrols (min-width: 840px) {
+      #volumeSlider {
+        display: inline-block;
+        width: 3.5rem;
+      }
+    }
+    @container ashcontrols (min-width: 1060px) {
+      .ash-ctrl-wide-label {
+        display: inline;
+      }
+      #volumeSlider {
+        width: 4rem;
+      }
+    }
+    /* Sinematik Player Container & Playlist Polish */
+    #playerContainer {
+      isolation: isolate;
+      background-color: #000000;
+      border: none;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.07);
+    }
+    #playerContainer:fullscreen,
+    #playerContainer:-webkit-full-screen {
+      border-radius: 0 !important;
+    }
+    #playerContainer > #videoViewport {
+      overflow: hidden;
+      border-radius: inherit;
+      background-color: #000000;
+    }
+    #playerContainer #mainVideo {
+      display: block;
+      background-color: #000000;
+      transform-origin: center center;
+    }
+    @media (min-width: 1024px) {
+      #watchMainGrid:not(.ash-theater-mode) {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        align-items: start;
+      }
+      #watchMainGrid:not(.ash-theater-mode) > #playlistColumn {
+        position: sticky;
+        top: 5rem;
+        align-self: start;
+      }
+      #watchMainGrid.ash-theater-mode {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+      }
+    }
+    #episodeListContainer::-webkit-scrollbar {
+      width: 5px;
+    }
+    #episodeListContainer > div,
+    #episodeListContainer > button {
+      border-color: rgba(255, 255, 255, 0.04) !important;
+      border-radius: 0.65rem;
+      transition: background-color 0.16s ease, transform 0.14s ease;
+    }
+    #episodeListContainer > div:hover,
+    #episodeListContainer > button:hover {
+      background-color: rgba(255, 255, 255, 0.06) !important;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .scrub-container,
+      .scrub-marker-dot,
+      .ash-dtap-pill,
+      #playerControls,
+      #centerPlayOverlay,
+      #episodeListContainer > div,
+      #episodeListContainer > button {
+        transition: none !important;
+      }
+    }

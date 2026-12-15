@@ -1,0 +1,34 @@
+# Runtime state, secrets & caches
+ai_config.json
+anilist_config.json
+user_state.json
+custom_metadata.json
+enriched_cache.json
+anilist_account_cache.json
+aniskip_cache.json
+news_cache.json
+library_config.json
+.env
+.env.*
+*.log
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Python & tooling
+__pycache__/
+*.py[cod]
+*.tmp
+.venv/
+venv/
+.pytest_cache/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+.agents/
