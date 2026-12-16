@@ -4,6 +4,7 @@ import os
 import sys
 import re
 import json
+import math
 import time
 import hmac
 import base64
@@ -174,7 +175,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             self.send_header("Access-Control-Expose-Headers", "Content-Range, Accept-Ranges, Content-Length, Content-Type, ETag")
 
     def send_json(self, data: Any, status: int = 200) -> None:
-        payload = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+        payload = json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
@@ -192,7 +193,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
         body: Dict[str, Any] = {"error": message, "status": status}
         if error_code:
             body["errorCode"] = error_code
-        payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        payload = json.dumps(body, ensure_ascii=False, allow_nan=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
@@ -944,7 +945,10 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                 updates["year"] = int(payload["year"])
 
             if "rating" in payload and str(payload["rating"]).strip():
-                updates["rating"] = round(float(payload["rating"]), 1)
+                rating_val = float(payload["rating"])
+                if not math.isfinite(rating_val) or not (0.0 <= rating_val <= 10.0):
+                    raise ValueError("rating 0.0 ile 10.0 arasında sonlu bir sayı olmalıdır")
+                updates["rating"] = round(rating_val, 1)
 
             if "anilistId" in payload and str(payload["anilistId"]).strip():
                 updates["anilistId"] = int(payload["anilistId"])
@@ -1010,7 +1014,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                     raise ValueError("Geçersiz poster URL şeması (yalnızca http(s):// veya /api/posters/ kabul edilir)")
 
             with _custom_meta_lock:
-                fresh_meta = load_custom_metadata()
+                fresh_meta = load_custom_metadata(raise_on_io_error=True)
                 merged_entry = dict(fresh_meta.get(anime_id, {}))
                 if desc_updates:
                     descs_obj = dict(merged_entry.get("descriptions") or {}) if isinstance(merged_entry.get("descriptions"), dict) else {}
@@ -2470,16 +2474,24 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             shots_dir, index_path = self._screenshots_dir_and_index()
 
             if action == "save":
-                raw_data = str(payload.get("imageData") or "").strip()
-                m = re.match(r"^data:image/(png|jpeg);base64,([A-Za-z0-9+/=\s]+)$", raw_data)
-                if not m:
-                    self.send_error_response(400, "Geçersiz görsel verisi (PNG/JPEG base64 bekleniyor)")
+                if not self._require_localhost_or_lan_pin():
                     return
-                img_ext = "jpg" if m.group(1) == "jpeg" else "png"
+                raw_data = str(payload.get("imageData") or "").strip()
+                m = re.match(r"^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=\s]+)$", raw_data)
+                if not m:
+                    self.send_error_response(400, "Geçersiz görsel verisi (PNG/JPEG/WEBP base64 bekleniyor)")
+                    return
                 img_bytes = base64.b64decode(m.group(2), validate=True)
-                if len(img_bytes) > 12 * 1024 * 1024 or (
-                    not img_bytes.startswith(b"\x89PNG\r\n\x1a\n") and not img_bytes.startswith(b"\xff\xd8\xff")
-                ):
+                if len(img_bytes) > 12 * 1024 * 1024:
+                    self.send_error_response(400, "Görsel imzası geçersiz veya dosya boyutu çok büyük (>12 MB)")
+                    return
+                if img_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+                    img_ext = "png"
+                elif img_bytes.startswith(b"\xff\xd8\xff"):
+                    img_ext = "jpg"
+                elif img_bytes[:4] == b"RIFF" and img_bytes[8:12] == b"WEBP":
+                    img_ext = "webp"
+                else:
                     self.send_error_response(400, "Görsel imzası geçersiz veya dosya boyutu çok büyük (>12 MB)")
                     return
 
@@ -2553,6 +2565,8 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                 return
 
             if action == "update_note":
+                if not self._require_localhost_or_lan_pin():
+                    return
                 shot_id = str(payload.get("id") or "").strip()
                 note_text = str(payload.get("note") or "").strip()[:1000]
                 if not shot_id:
@@ -2659,18 +2673,21 @@ class CustomThreadingHTTPServer(ThreadingHTTPServer):
     def record_heartbeat(self, client_id: str, event: str = "ping", now_ts: Optional[float] = None) -> int:
         now = time.monotonic() if now_ts is None else float(now_ts)
         with self._lifecycle_lock:
+            # Prune stale clients older than 25s
+            stale = [cid for cid, ts in self._active_clients.items() if (now - ts) > 25.0]
+            for cid in stale:
+                self._active_clients.pop(cid, None)
             if event == "unload":
                 if client_id:
                     self._active_clients.pop(client_id, None)
             else:
                 self._has_seen_browser_session = True
                 if client_id:
+                    if client_id not in self._active_clients and len(self._active_clients) >= 256:
+                        oldest_cid = min(self._active_clients, key=lambda k: self._active_clients[k])
+                        self._active_clients.pop(oldest_cid, None)
                     self._active_clients[client_id] = now
                 self._last_request_ts = now
-            # Prune stale clients older than 25s
-            stale = [cid for cid, ts in self._active_clients.items() if (now - ts) > 25.0]
-            for cid in stale:
-                self._active_clients.pop(cid, None)
             return len(self._active_clients)
 
     def should_auto_stop(self, now_ts: Optional[float] = None, grace_sec: float = 30.0) -> bool:

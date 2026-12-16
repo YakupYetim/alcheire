@@ -10,7 +10,7 @@ set "ACTIVE_PORT=%ALCHEIRE_PORT%"
 set "PYTHON_CLI="
 set "PYTHONW_CMD="
 
-py -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)" >nul 2>&1
+py -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>&1
 if !ERRORLEVEL! equ 0 (
     set "PYTHON_CLI=py -3"
     set "PYTHONW_CMD=py -3"
@@ -19,7 +19,7 @@ if !ERRORLEVEL! equ 0 (
     goto :PYTHON_FOUND
 )
 
-python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)" >nul 2>&1
+python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>&1
 if !ERRORLEVEL! equ 0 (
     set "PYTHON_CLI=python"
     set "PYTHONW_CMD=python"
@@ -31,7 +31,7 @@ if !ERRORLEVEL! equ 0 (
     goto :PYTHON_FOUND
 )
 
-echo [ERROR] Python 3.8+ was not found. Please install Python 3.10+ and add it to PATH.
+echo [ERROR] Python 3.10+ was not found. Please install Python 3.10+ and add it to PATH.
 pause
 exit /b 1
 

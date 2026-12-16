@@ -17,7 +17,7 @@ Alcheire is a zero-dependency, local-first personal media streaming and metadata
 - **Zero External Dependencies:** Built 100% on the Python 3 standard library (`http.server`, `sqlite3`, `urllib`, `threading`, `json`, `xml.etree`) and framework-free Vanilla ES6+ JavaScript, ensuring reproducible deployments and minimal supply-chain risk.
 - **Local Data Indexing & Metadata Caching Pipeline:** Recursively indexes local filesystem hierarchies (`os.scandir` with depth bounds and `O(N)` directory/poster caching), normalizes episode metadata (multi-season, OVA, Turkish/Japanese/English naming), parses and indexes `.vtt`/`.srt`/`.ass` subtitle dialogue in memory, and persists enriched metadata and user state via crash-safe atomic JSON writes (`os.replace`).
 - **Hardened Security Posture:** Localhost-first binding (`127.0.0.1` by default, explicit `--lan` opt-in), strict `Origin`/CORS validation, CSRF header & `Sec-Fetch-Site` enforcement, `X-Content-Type-Options`/`X-Frame-Options`/CSP security headers, `os.path.realpath` path-traversal confinement, DNS-validated SSRF protection on outbound requests/redirects, and server-side secret isolation.
-- **Automated Quality & Verification Coverage:** Backed by **133 isolated unit & integration tests** (`tests/run_all_tests.py`), a **59-point AST security, architecture & parity auditor** (`verify_system.py`), deterministic standalone bundle SHA-256 verification (`scripts/build_standalone.py --check`), and a GitHub Actions CI matrix across Linux, Windows, and macOS.
+- **Automated Quality & Verification Coverage:** Backed by isolated unit & integration tests (`tests/run_all_tests.py`), an automated architecture, hygiene & AST security auditor (`verify_system.py`), deterministic standalone bundle SHA-256 verification (`scripts/build_standalone.py --check`), and a GitHub Actions CI matrix across Linux and Windows.
 
 ---
 
@@ -93,7 +93,7 @@ python server.py --lan --port 5000 --dir "/path/to/your/library"
 ### 4. Global Launchers (`start.bat` / `stop.bat` / `start.sh` / `stop.sh`) & Serverless Standalone
 
 - **Windows Silent Launcher:** Double-click [start.bat](start.bat) to start `server.py` silently via `pythonw` (no black console window; falls back to `python` if unavailable) and open the browser automatically. Respects `ALCHEIRE_PORT` and forwards CLI flags such as `--lan`. Run [stop.bat](stop.bat) or use *Settings → Data & Advanced → Stop Server* to shut down.
-- **Linux / macOS Launchers:** Run `./start.sh` to start the server and open your default browser (logs to `${TMPDIR:-/tmp}/alcheire.log`), and `./stop.sh` to shut it down cleanly. Both scripts respect `ALCHEIRE_PORT` and `start.sh` forwards CLI flags such as `--lan`.
+- **Linux / macOS Launchers:** Run `./start.sh` to start the server and open your default browser (logs to `${XDG_STATE_HOME:-$HOME/.local/state}/alcheire/server.log`), and `./stop.sh` to shut it down cleanly. Both scripts respect `ALCHEIRE_PORT` and `start.sh` forwards CLI flags such as `--lan`.
 - **Serverless Bundle:** Open [standalone.html](standalone.html) directly for offline/file-based playback in TR / EN / DE; rebuild or verify parity with [scripts/build_standalone.py](scripts/build_standalone.py).
 
 > **Languages:** Full UI localization in **Turkish (`tr`)**, **English (`en`)**, and **German (`de`)** with automatic first-visit browser language detection and instant live switching.
@@ -205,3 +205,5 @@ python -B verify_system.py
 ## License
 
 Licensed under the **GNU General Public License v3.0** — see [LICENSE](LICENSE).
+
+Third-party bundled assets and attributions are documented in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

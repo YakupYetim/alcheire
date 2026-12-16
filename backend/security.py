@@ -4,9 +4,10 @@ import os
 import re
 import socket
 import ipaddress
+import http.client
 import urllib.parse
 import urllib.request
-import urllib.error
+import urllib.response
 from typing import Any, List, Optional, Set
 from backend.config import DEFAULT_PORT
 
@@ -138,6 +139,20 @@ def _validate_public_http_url(raw_url: str, field_name: str = "URL") -> str:
     return parsed.geturl()
 
 
+_SENSITIVE_REDIRECT_HEADERS = frozenset({"authorization", "x-goog-api-key", "cookie"})
+
+
+def _url_origin_tuple(raw_url: str) -> tuple:
+    parsed = urllib.parse.urlparse(str(raw_url or ""))
+    scheme = (parsed.scheme or "").lower()
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    try:
+        port = parsed.port or (443 if scheme == "https" else 80)
+    except ValueError:
+        port = None
+    return (scheme, host, port)
+
+
 class _SafePublicRedirectHandler(urllib.request.HTTPRedirectHandler):
     """Re-validates every HTTP 3xx redirect target against SSRF private/loopback rules."""
 
@@ -151,6 +166,12 @@ class _SafePublicRedirectHandler(urllib.request.HTTPRedirectHandler):
         new_req = super().redirect_request(req, fp, code, msg, headers, newurl)
         if new_req is not None:
             setattr(new_req, "_ash_redirect_count", count)
+            if _url_origin_tuple(getattr(req, "full_url", "")) != _url_origin_tuple(newurl):
+                for hdr_dict in (getattr(new_req, "headers", None), getattr(new_req, "unredirected_hdrs", None)):
+                    if isinstance(hdr_dict, dict):
+                        for key in list(hdr_dict.keys()):
+                            if str(key).lower() in _SENSITIVE_REDIRECT_HEADERS:
+                                hdr_dict.pop(key, None)
         return new_req
 
 
@@ -164,35 +185,50 @@ def _check_connected_peer_ip(resp: Any, field_name: str) -> None:
     """Defense-in-depth check on connected socket peer IP to mitigate DNS rebinding."""
     fp = getattr(resp, "fp", None)
     raw = getattr(fp, "raw", None)
-    sock = getattr(raw, "_sock", None)
+    sock = getattr(raw, "_sock", None) or getattr(fp, "_sock", None) or getattr(resp, "sock", None)
+    is_real_http_resp = isinstance(resp, (http.client.HTTPResponse, urllib.response.addinfourl))
+
+    def _fail(msg: str) -> None:
+        try:
+            resp.close()
+        except Exception:
+            pass
+        raise SecurityValidationError(msg)
+
     if sock is None:
+        if is_real_http_resp:
+            _fail(f"{field_name} bağlı soket peer IP doğrulanamadı")
         return
+
     getpeer = getattr(sock, "getpeername", None)
     if not callable(getpeer):
+        _fail(f"{field_name} bağlı soket peer IP doğrulanamadı")
         return
+
     try:
         peer = getpeer()
-    except Exception:
+    except Exception as exc:
+        _fail(f"{field_name} bağlı soket peer IP doğrulanamadı: {exc}")
         return
-    if isinstance(peer, tuple) and peer and isinstance(peer[0], str):
-        peer_str = peer[0].split("%", 1)[0]
-        try:
-            ip_obj = ipaddress.ip_address(peer_str)
-        except ValueError:
-            return
-        if not _is_public_global_ip(ip_obj):
-            try:
-                resp.close()
-            except Exception:
-                pass
-            raise SecurityValidationError(f"{field_name} özel/yerel hedefe bağlandı ({ip_obj})")
+
+    if not (isinstance(peer, tuple) and peer and isinstance(peer[0], str)):
+        _fail(f"{field_name} geçersiz peer adresi döndürdü")
+        return
+
+    peer_str = peer[0].split("%", 1)[0]
+    try:
+        ip_obj = ipaddress.ip_address(peer_str)
+    except ValueError as exc:
+        _fail(f"{field_name} geçersiz peer IP döndürdü: {exc}")
+        return
+
+    if not _is_public_global_ip(ip_obj):
+        _fail(f"{field_name} özel/yerel hedefe bağlandı ({ip_obj})")
 
 
 def safe_urlopen(req_or_url: Any, timeout: float = 12, field_name: str = "URL") -> Any:
     """Opens an HTTP(S) URL while enforcing public-IP validation on initial URL, redirects, and peer IP."""
     raw_url = req_or_url.full_url if isinstance(req_or_url, urllib.request.Request) else str(req_or_url)
-    _validate_public_http_url(raw_url, field_name)
-    # Re-validate immediately before opening and verify connected peer IP to mitigate DNS rebinding
     _validate_public_http_url(raw_url, field_name)
     resp = _SAFE_PUBLIC_OPENER.open(req_or_url, timeout=timeout)
     _check_connected_peer_ip(resp, field_name)
@@ -210,7 +246,12 @@ def _build_attachment_header(filename: str) -> str:
 
 def sanitize_filename(name: str) -> str:
     cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", str(name or "")).strip(" .")
-    return "" if cleaned in ("", ".", "..") else cleaned
+    if cleaned in ("", ".", ".."):
+        return ""
+    stem = cleaned.rstrip(" .").split(".", 1)[0].strip().upper()
+    if stem in _WIN_RESERVED_DEVICES:
+        return ""
+    return cleaned
 
 
 def get_client_ip(handler: Any) -> str:
@@ -296,6 +337,8 @@ def resolve_safe_subpath(root: str, rel_path: str, allow_root: bool = False) -> 
     for seg in decoded.split("/"):
         if seg == "..":
             raise PermissionError("Path traversal detected")
+        if ":" in seg:
+            raise PermissionError("Colon (NTFS ADS) not allowed in path segment")
         if seg and seg != ".":
             stem = seg.rstrip(" .").split(".", 1)[0].strip().upper()
             if stem in _WIN_RESERVED_DEVICES:

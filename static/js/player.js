@@ -4099,26 +4099,15 @@
       mode: 'off', // 'off' | 'countdown' | 'end_of_episode'
       endTimestamp: 0,
       presetMinutes: 0,
-      pcAction: 'none', // 'none' | 'sleep' | 'shutdown'
       warningActive: false,
       warningStartedAt: 0,
-      powerTriggered: false,
-      shutdownPendingCancel: false,
-      shutdownCancelTimer: null,
       intervalId: null,
       lastBannerTitle: '',
       lastBannerSub: ''
     };
 
     function initSleepTimerPcVisibility() {
-      const wrap = document.getElementById('sleepPcActionWrap');
-      const sel = document.getElementById('sleepPcPowerSelect');
-      const isLocal = typeof isLocalHostClient === 'function' && isLocalHostClient();
-      if (wrap) wrap.classList.toggle('hidden', !isLocal);
-      if (!isLocal) {
-        sleepTimerState.pcAction = 'none';
-        if (sel) sel.value = 'none';
-      }
+      // Sleep timer operates strictly in playback-pause mode.
     }
 
     function positionToolsPopover() {
@@ -4225,39 +4214,14 @@
       }
     }
 
-    function setSleepPcPowerAction(action) {
-      const isLocal = typeof isLocalHostClient === 'function' && isLocalHostClient();
-      const valid = isLocal && ['none', 'sleep', 'shutdown'].includes(action) ? action : 'none';
-      sleepTimerState.pcAction = valid;
-      const sel = document.getElementById('sleepPcPowerSelect');
-      if (sel) sel.value = valid;
-      if (sleepTimerState.warningActive) {
-        const remSec = sleepTimerState.mode === 'countdown'
-          ? Math.max(1, Math.ceil((sleepTimerState.endTimestamp - Date.now()) / 1000))
-          : (video && Number.isFinite(video.duration) ? Math.max(1, Math.ceil(video.duration - (video.currentTime || 0))) : 30);
-        _showSleepWarningBanner(remSec, sleepTimerState.mode === 'end_of_episode');
-      }
-      if (valid === 'sleep') {
-        showPlayerToast(t('player.sleep_pc_sleep'), 'moon');
-      } else if (valid === 'shutdown') {
-        showPlayerToast(t('player.sleep_pc_shutdown'), 'power');
-      }
-    }
-
     function setSleepTimerMinutes(minutes) {
       const mins = Math.max(1, Math.min(360, Number(minutes) || 15));
       if (sleepTimerState.intervalId) clearInterval(sleepTimerState.intervalId);
-      if (sleepTimerState.shutdownCancelTimer) {
-        clearTimeout(sleepTimerState.shutdownCancelTimer);
-        sleepTimerState.shutdownCancelTimer = null;
-      }
       sleepTimerState.mode = 'countdown';
       sleepTimerState.presetMinutes = mins;
       sleepTimerState.endTimestamp = Date.now() + mins * 60000;
       sleepTimerState.warningActive = false;
       sleepTimerState.warningStartedAt = 0;
-      sleepTimerState.powerTriggered = false;
-      sleepTimerState.shutdownPendingCancel = false;
       _hideSleepWarningBanner();
       sleepTimerState.intervalId = setInterval(tickSleepTimer, 1000);
       updateSleepTimerUI();
@@ -4269,17 +4233,11 @@
         clearInterval(sleepTimerState.intervalId);
         sleepTimerState.intervalId = null;
       }
-      if (sleepTimerState.shutdownCancelTimer) {
-        clearTimeout(sleepTimerState.shutdownCancelTimer);
-        sleepTimerState.shutdownCancelTimer = null;
-      }
       sleepTimerState.mode = 'end_of_episode';
       sleepTimerState.presetMinutes = 0;
       sleepTimerState.endTimestamp = 0;
       sleepTimerState.warningActive = false;
       sleepTimerState.warningStartedAt = 0;
-      sleepTimerState.powerTriggered = false;
-      sleepTimerState.shutdownPendingCancel = false;
       _hideSleepWarningBanner();
       updateSleepTimerUI();
       checkSleepTimerEndOfEpisodeWarning();
@@ -4304,35 +4262,18 @@
     }
 
     function cancelSleepTimer(showToast = false) {
-      const shouldCancelOsShutdown = (sleepTimerState.powerTriggered || sleepTimerState.shutdownPendingCancel) &&
-        sleepTimerState.pcAction === 'shutdown' &&
-        typeof isLocalHostClient === 'function' &&
-        isLocalHostClient();
       if (sleepTimerState.intervalId) {
         clearInterval(sleepTimerState.intervalId);
         sleepTimerState.intervalId = null;
-      }
-      if (sleepTimerState.shutdownCancelTimer) {
-        clearTimeout(sleepTimerState.shutdownCancelTimer);
-        sleepTimerState.shutdownCancelTimer = null;
       }
       sleepTimerState.mode = 'off';
       sleepTimerState.endTimestamp = 0;
       sleepTimerState.presetMinutes = 0;
       sleepTimerState.warningActive = false;
       sleepTimerState.warningStartedAt = 0;
-      sleepTimerState.powerTriggered = false;
-      sleepTimerState.shutdownPendingCancel = false;
       _hideSleepWarningBanner();
       updateSleepTimerUI();
-      if (shouldCancelOsShutdown) {
-        apiFetch('/api/system/power-action', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'cancel_shutdown', confirm: true })
-        }).catch(() => {});
-      }
-      if (showToast) showPlayerToast(t(shouldCancelOsShutdown ? 'player.sleep_shutdown_cancelled' : 'player.sleep_cancelled'), 'ban');
+      if (showToast) showPlayerToast(t('player.sleep_cancelled'), 'ban');
     }
 
     function _isWatchPageVisible() {
@@ -4356,7 +4297,7 @@
     }
 
     function syncSleepWarningBannerPlacement() {
-      if (!sleepTimerState.warningActive && !sleepTimerState.shutdownPendingCancel) {
+      if (!sleepTimerState.warningActive) {
         _hideSleepWarningBanner();
         return;
       }
@@ -4367,20 +4308,10 @@
       if (gBanner) gBanner.classList.toggle('hidden', watchVisible);
     }
 
-    function _showSleepWarningBanner(remainingSec, isEndOfEp = false, customTitle = '', customSub = '', isShutdownGrace = false) {
+    function _showSleepWarningBanner(remainingSec, isEndOfEp = false, customTitle = '', customSub = '') {
       const secs = Math.max(1, Math.ceil(Number(remainingSec) || 1));
-      const isLocal = typeof isLocalHostClient === 'function' && isLocalHostClient();
       const titleText = customTitle || t(isEndOfEp ? 'player.sleep_warn_end_ep' : 'player.sleep_warn_timer', { sec: secs });
-      let subText = customSub;
-      if (!subText) {
-        if (isLocal && sleepTimerState.pcAction === 'sleep') {
-          subText = t('player.sleep_sub_pc_sleep');
-        } else if (isLocal && sleepTimerState.pcAction === 'shutdown') {
-          subText = t('player.sleep_sub_pc_shutdown');
-        } else {
-          subText = t('player.sleep_sub_pause');
-        }
-      }
+      const subText = customSub || t('player.sleep_sub_pause');
       sleepTimerState.lastBannerTitle = titleText;
       sleepTimerState.lastBannerSub = subText;
       if (!sleepTimerState.warningStartedAt) {
@@ -4404,8 +4335,8 @@
       targets.forEach(item => {
         if (item.title) item.title.textContent = titleText;
         if (item.sub) item.sub.textContent = subText;
-        if (item.ext) item.ext.classList.toggle('hidden', Boolean(isShutdownGrace));
-        if (item.cancel) { if (isShutdownGrace) setElementIconText(item.cancel, 'ban', t('player.sleep_cancel_shutdown_btn'), 'w-3.5 h-3.5'); else item.cancel.textContent = t('player.sleep_cancel_btn'); }
+        if (item.ext) item.ext.classList.remove('hidden');
+        if (item.cancel) item.cancel.textContent = t('player.sleep_cancel_btn');
       });
       syncSleepWarningBannerPlacement();
     }
@@ -4414,15 +4345,9 @@
       const statusEl = document.getElementById('sleepTimerStatusLabel');
       const cancelBtn = document.getElementById('sleepCancelBtn');
       const endEpBtn = document.getElementById('sleepEndOfEpBtn');
-      const pcSel = document.getElementById('sleepPcPowerSelect');
-
-      if (pcSel) pcSel.value = sleepTimerState.pcAction || 'none';
 
       if (statusEl) {
-        if (sleepTimerState.shutdownPendingCancel) {
-          statusEl.textContent = t('player.sleep_status_cancellable');
-          statusEl.className = 'text-[10px] font-mono text-rose-300 font-bold';
-        } else if (sleepTimerState.mode === 'countdown') {
+        if (sleepTimerState.mode === 'countdown') {
           const remSec = Math.max(0, Math.ceil((sleepTimerState.endTimestamp - Date.now()) / 1000));
           statusEl.textContent = t('player.sleep_status_remaining', { time: formatTime(remSec) });
           statusEl.className = 'text-[10px] font-mono text-accent font-semibold';
@@ -4436,7 +4361,7 @@
       }
 
       if (cancelBtn) {
-        cancelBtn.classList.toggle('hidden', sleepTimerState.mode === 'off' && !sleepTimerState.shutdownPendingCancel);
+        cancelBtn.classList.toggle('hidden', sleepTimerState.mode === 'off');
       }
 
       document.querySelectorAll('.sleep-preset-btn').forEach(btn => {
@@ -4493,43 +4418,14 @@
       if (sleepTimerState.mode !== 'end_of_episode') {
         return false;
       }
-      const isLocal = typeof isLocalHostClient === 'function' && isLocalHostClient();
-      const hasPcPower = isLocal && (sleepTimerState.pcAction === 'sleep' || sleepTimerState.pcAction === 'shutdown');
-      const warnedMs = sleepTimerState.warningStartedAt ? (Date.now() - sleepTimerState.warningStartedAt) : 0;
-
-      // Guarantee a full 30s cancellable warning before OS sleep/shutdown if user skipped to end or clip was short
-      if (hasPcPower && (!sleepTimerState.warningActive || warnedMs < 15000)) {
-        if (typeof cancelAutoAdvance === 'function') cancelAutoAdvance();
-        if (video && !video.paused) {
-          try { video.pause(); } catch (_) {}
-        }
-
-        if (sleepTimerState.intervalId) clearInterval(sleepTimerState.intervalId);
-        sleepTimerState.mode = 'countdown';
-        sleepTimerState.presetMinutes = 0;
-        sleepTimerState.endTimestamp = Date.now() + 30000;
-        sleepTimerState.warningActive = true;
-        sleepTimerState.warningStartedAt = Date.now();
-        _showSleepWarningBanner(30, false);
-        sleepTimerState.intervalId = setInterval(tickSleepTimer, 1000);
-        updateSleepTimerUI();
-        showPlayerToast(t('player.sleep_end_ep_countdown'), 'moon');
-        return true;
-      }
-
       triggerSleepTimerAction('end_of_episode');
       return true;
     }
 
     async function triggerSleepTimerAction(source = 'countdown') {
-      const pcAction = sleepTimerState.pcAction;
       if (sleepTimerState.intervalId) {
         clearInterval(sleepTimerState.intervalId);
         sleepTimerState.intervalId = null;
-      }
-      if (sleepTimerState.shutdownCancelTimer) {
-        clearTimeout(sleepTimerState.shutdownCancelTimer);
-        sleepTimerState.shutdownCancelTimer = null;
       }
       sleepTimerState.mode = 'off';
       sleepTimerState.endTimestamp = 0;
@@ -4547,67 +4443,6 @@
       const msg = t(source === 'end_of_episode' ? 'player.sleep_done_end_ep' : 'player.sleep_done_timer');
       showPlayerToast(msg);
       showFloatingToast(msg);
-
-      if (typeof isLocalHostClient === 'function' && isLocalHostClient() && (pcAction === 'sleep' || pcAction === 'shutdown')) {
-        sleepTimerState.powerTriggered = true;
-        if (pcAction === 'shutdown') {
-          sleepTimerState.shutdownPendingCancel = true;
-          _showSleepWarningBanner(
-            5,
-            false,
-            t('player.sleep_win_shutdown_title'),
-            t('player.sleep_win_shutdown_sub'),
-            true
-          );
-          updateSleepTimerUI();
-          sleepTimerState.shutdownCancelTimer = setTimeout(() => {
-            sleepTimerState.shutdownPendingCancel = false;
-            sleepTimerState.shutdownCancelTimer = null;
-            sleepTimerState.powerTriggered = false;
-            sleepTimerState.pcAction = 'none';
-            _hideSleepWarningBanner();
-            updateSleepTimerUI();
-          }, 6000);
-        }
-        try {
-          const res = await apiFetch('/api/system/power-action', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: pcAction, confirm: true })
-          });
-          const data = await res.json().catch(() => ({}));
-          if (res.ok) {
-            if (pcAction !== 'shutdown') {
-              sleepTimerState.powerTriggered = false;
-              sleepTimerState.pcAction = 'none';
-              updateSleepTimerUI();
-            }
-            showFloatingToast(data.message || t(pcAction === 'sleep' ? 'player.sleep_win_sleeping' : 'player.sleep_win_shutting_down'));
-          } else {
-            if (sleepTimerState.shutdownCancelTimer) {
-              clearTimeout(sleepTimerState.shutdownCancelTimer);
-              sleepTimerState.shutdownCancelTimer = null;
-            }
-            sleepTimerState.shutdownPendingCancel = false;
-            sleepTimerState.powerTriggered = false;
-            sleepTimerState.pcAction = 'none';
-            _hideSleepWarningBanner();
-            updateSleepTimerUI();
-            showFloatingToast(data.error || t('player.sleep_power_err'));
-          }
-        } catch (err) {
-          if (sleepTimerState.shutdownCancelTimer) {
-            clearTimeout(sleepTimerState.shutdownCancelTimer);
-            sleepTimerState.shutdownCancelTimer = null;
-          }
-          sleepTimerState.shutdownPendingCancel = false;
-          sleepTimerState.powerTriggered = false;
-          sleepTimerState.pcAction = 'none';
-          _hideSleepWarningBanner();
-          updateSleepTimerUI();
-          showFloatingToast(t('player.sleep_power_net_err'));
-        }
-      }
     }
 
     /* =========================================================================

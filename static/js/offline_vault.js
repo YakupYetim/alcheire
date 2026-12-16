@@ -874,8 +874,14 @@
             db.createObjectStore(OFFLINE_VAULT_IDB_CHUNKS_STORE);
           }
         };
+        let settled = false;
         req.onsuccess = () => {
           const db = req.result;
+          if (settled) {
+            try { db.close(); } catch (_) {}
+            return;
+          }
+          settled = true;
           db.onclose = () => { _invalidateCachedVaultDb(); };
           db.onversionchange = () => {
             _invalidateCachedVaultDb();
@@ -884,11 +890,16 @@
           resolve(db);
         };
         req.onerror = () => {
+          if (settled) return;
+          settled = true;
           _invalidateCachedVaultDb();
           reject(req.error || new Error(t('vault.idb_open_err')));
         };
         req.onblocked = () => {
+          if (settled) return;
+          settled = true;
           _invalidateCachedVaultDb();
+          reject(new Error(t('vault.idb_open_err')));
         };
       });
       return _cachedVaultDbPromise;
@@ -1140,25 +1151,26 @@
       const key = (meta && meta.fileKey) ? meta.fileKey : getVaultFileKey(epId);
       const baseKey = getVaultFileKey(epId);
       if (hasOpfsSupport()) {
+        let dir = null;
         try {
-          const dir = await getOpfsVaultDir();
-          await dir.removeEntry(key);
+          dir = await getOpfsVaultDir();
+        } catch (_) {}
+        if (dir) {
+          try { await dir.removeEntry(key); } catch (_) {}
           if (baseKey && baseKey !== key) {
             try { await dir.removeEntry(baseKey); } catch (_) {}
           }
-        } catch (e) {}
+        }
       }
       if (hasIndexedDbSupport()) {
-        try {
-          await deleteBlobFromIdb(key);
-          await deleteBlobFromIdb(key + '__subs');
-          if (baseKey && baseKey !== key) {
-            try { await deleteBlobFromIdb(baseKey); } catch (_) {}
-            try { await deleteBlobFromIdb(baseKey + '__subs'); } catch (_) {}
-          }
-        } catch (e) {}
+        try { await deleteBlobFromIdb(key); } catch (_) {}
+        try { await deleteBlobFromIdb(key + '__subs'); } catch (_) {}
+        if (baseKey && baseKey !== key) {
+          try { await deleteBlobFromIdb(baseKey); } catch (_) {}
+          try { await deleteBlobFromIdb(baseKey + '__subs'); } catch (_) {}
+        }
       }
-      await cleanupPartialDataForEpisode(epId, key);
+      try { await cleanupPartialDataForEpisode(epId, key); } catch (_) {}
       delete offlineVaultIndex[epId];
       persistOfflineVaultIndex();
       refreshOfflineVaultUI();
@@ -1294,9 +1306,13 @@
       if (lastKnownServerReachable !== null) {
         applyVaultConnectionStatUI(lastKnownServerReachable);
       }
-      checkServerReachable(4000).then((ok) => {
-        applyVaultConnectionStatUI(ok);
-      });
+      checkServerReachable(4000)
+        .then((ok) => {
+          applyVaultConnectionStatUI(ok);
+        })
+        .catch(() => {
+          applyVaultConnectionStatUI(false);
+        });
     }
 
     function refreshOfflineVaultUI() {
@@ -3335,9 +3351,14 @@
     }
 
     async function manualSyncFromVaultModal() {
-      await syncUserStateFromServer();
-      await fetchLiveLibrary();
-      showFloatingToast(t('vault.synced_toast'), 3000, 'refresh');
+      try {
+        await syncUserStateFromServer();
+        await fetchLiveLibrary();
+        showFloatingToast(t('vault.synced_toast'), 3000, 'refresh');
+      } catch (err) {
+        console.error('[Vault] Manual sync failed:', err);
+        showFloatingToast(t('vault.unknown_err'), 3000, 'alert');
+      }
     }
 
     function setSeasonFilter(season) {

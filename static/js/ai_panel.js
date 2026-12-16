@@ -350,7 +350,7 @@
           const genres = (r.genres || []).map(g => `<span class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 text-[10px]">${escapeHtmlStr(g)}</span>`).join('');
           const actionBtn = r.inLibrary && r.localId
             ? `<button data-anime-id="${escapeHtmlStr(r.localId)}" onclick="closeRecommendationsModal(); if(typeof openSeriesDetail==='function'){openSeriesDetail(this.dataset.animeId);}else{openAnimeDetails(this.dataset.animeId);}" class="px-2.5 py-1.5 rounded-lg ash-btn-primary text-[11px] font-semibold whitespace-nowrap">${renderIcon('play', 'w-3.5 h-3.5')} ${escapeHtmlStr(t('ai.open_in_lib'))}</button>`
-            : `<button data-al-query="${escapeHtmlStr(r.downloadQuery || r.title)}" onclick="closeRecommendationsModal(); openAniListSearch(this.dataset.alQuery)" class="px-2.5 py-1.5 rounded-lg ash-btn-secondary text-[11px] font-semibold whitespace-nowrap">${renderIcon('external', 'w-3.5 h-3.5')} ${escapeHtmlStr(t('ai.search_anilist'))}</button>`;
+            : `<button data-al-query="${escapeHtmlStr(r.searchQuery || r.title)}" onclick="closeRecommendationsModal(); openAniListSearch(this.dataset.alQuery)" class="px-2.5 py-1.5 rounded-lg ash-btn-secondary text-[11px] font-semibold whitespace-nowrap">${renderIcon('external', 'w-3.5 h-3.5')} ${escapeHtmlStr(t('ai.search_anilist'))}</button>`;
           const wlBtn = (!r.inLibrary || r.filesPurged) && typeof renderQuickWatchlistButtonHtml === 'function'
             ? renderQuickWatchlistButtonHtml({
                 title: r.title,

@@ -3,14 +3,16 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 PORT="${ALCHEIRE_PORT:-5000}"
-LOG_FILE="${TMPDIR:-/tmp}/alcheire.log"
+LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/alcheire"
+mkdir -p "$LOG_DIR"
+LOG_FILE="$LOG_DIR/server.log"
 
-if command -v python3 >/dev/null 2>&1 && python3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)" >/dev/null 2>&1; then
+if command -v python3 >/dev/null 2>&1 && python3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" >/dev/null 2>&1; then
   PY=python3
-elif command -v python >/dev/null 2>&1 && python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)" >/dev/null 2>&1; then
+elif command -v python >/dev/null 2>&1 && python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" >/dev/null 2>&1; then
   PY=python
 else
-  echo "[ERROR] Python 3.8+ not found." >&2
+  echo "[ERROR] Python 3.10+ not found." >&2
   exit 1
 fi
 

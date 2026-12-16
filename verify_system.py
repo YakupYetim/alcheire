@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 ==============================================================================
-AnimeStreamHub (Alcheire) - Sistem Sağlık, Güvenlik ve Bütünlük Denetim Aracı
+Alcheire - Sistem Sağlık, Güvenlik ve Bütünlük Denetim Aracı
 ==============================================================================
 Modüler Python 3 backend/ paketi + modüler static/ SPA/PWA + standalone HTML
 bütünlüğünü denetler.
@@ -278,6 +278,9 @@ def main():
         "aniskip_cache.json",
         "ai_config.json",
         "anilist_config.json",
+        "custom_metadata.json",
+        "anilist_account_cache.json",
+        ".env",
     )
     if gitignore_src is not None:
         gi_entries = {

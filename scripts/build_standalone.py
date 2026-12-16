@@ -10,6 +10,7 @@ import hashlib
 import os
 import re
 import sys
+import tempfile
 from html.parser import HTMLParser
 from typing import List, Optional, Tuple
 
@@ -242,8 +243,30 @@ def main() -> None:
 
     bundled = build_standalone_html(PROJECT_ROOT)
     expected_hash = hashlib.sha256(bundled.encode("utf-8")).hexdigest()
-    with open(out_path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(bundled)
+    out_dir = os.path.dirname(os.path.abspath(out_path))
+    tmp_path: Optional[str] = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="\n",
+            dir=out_dir,
+            prefix=f".{STANDALONE_FILENAME}.",
+            suffix=".tmp",
+            delete=False,
+        ) as f:
+            tmp_path = f.name
+            f.write(bundled)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, out_path)
+    except Exception:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+        raise
     print(f"[OK] Built {STANDALONE_FILENAME} ({len(bundled.splitlines())} lines, SHA-256: {expected_hash[:12]}...)")
 
 

@@ -1404,7 +1404,7 @@ class AniListService:
             cached_poster_url = cls._download_poster_to_disk(cover_url, anime_id, posters_dir)
 
         with _enrich_cache_lock:
-            fresh_cache = _read_json_dict(resolve_runtime_path("ENRICH_CACHE_PATH"), _enrich_cache_lock)
+            fresh_cache = _read_json_dict(resolve_runtime_path("ENRICH_CACHE_PATH"), _enrich_cache_lock, raise_on_io_error=True)
             prev_entry = fresh_cache.get(anime_id) if isinstance(fresh_cache.get(anime_id), dict) else {}
             prev_descs = prev_entry.get("descriptions") if isinstance(prev_entry.get("descriptions"), dict) else {}
             merged_descs: Dict[str, str] = {}
@@ -1781,7 +1781,7 @@ class AniSkipService:
             "cachedAt": now,
         }
         with _aniskip_cache_lock:
-            fresh_skip = _read_json_dict(resolve_runtime_path("ANISKIP_CACHE_PATH"), _aniskip_cache_lock)
+            fresh_skip = _read_json_dict(resolve_runtime_path("ANISKIP_CACHE_PATH"), _aniskip_cache_lock, raise_on_io_error=True)
             fresh_skip[cache_key] = skip_entry
             _write_json_atomic(resolve_runtime_path("ANISKIP_CACHE_PATH"), fresh_skip, _aniskip_cache_lock)
         return {
@@ -1943,11 +1943,17 @@ class AnimeNewsService:
     def _parse_rss_feed(cls, source_name: str, xml_bytes: bytes) -> List[Dict[str, Any]]:
         if not xml_bytes:
             return []
-        xml_low = xml_bytes.lower()
-        if b"<!doctype" in xml_low or b"<!entity" in xml_low:
+        if xml_bytes.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\x00" in xml_bytes:
+            raise ValueError("Unsupported UTF-16/binary XML encoding rejected")
+        try:
+            xml_text = xml_bytes.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise ValueError("RSS feed must be valid UTF-8") from exc
+        xml_low = xml_text.lower()
+        if "<!doctype" in xml_low or "<!entity" in xml_low:
             raise ValueError("Unsafe XML directive (DOCTYPE/ENTITY) rejected")
         items: List[Dict[str, Any]] = []
-        root = ET.fromstring(xml_bytes)
+        root = ET.fromstring(xml_text)
         candidates = root.findall(".//item")
         if not candidates:
             candidates = root.findall(".//{http://www.w3.org/2005/Atom}entry")
@@ -2099,7 +2105,7 @@ class AnimeNewsService:
             final_raw = cached_items if cached_items else [dict(x) for x in cls.FALLBACK_NEWS_ITEMS]
 
         with _news_cache_lock:
-            fresh_cache = _read_json_dict(resolve_runtime_path("NEWS_CACHE_PATH"), _news_cache_lock)
+            fresh_cache = _read_json_dict(resolve_runtime_path("NEWS_CACHE_PATH"), _news_cache_lock, raise_on_io_error=True)
             merged_translations = (
                 dict(fresh_cache.get("translations") or {})
                 if isinstance(fresh_cache.get("translations"), dict)
@@ -2204,7 +2210,7 @@ class AnimeNewsService:
         newly_added = len(new_tr_map)
 
         with _news_cache_lock:
-            fresh_cache = _read_json_dict(resolve_runtime_path("NEWS_CACHE_PATH"), _news_cache_lock)
+            fresh_cache = _read_json_dict(resolve_runtime_path("NEWS_CACHE_PATH"), _news_cache_lock, raise_on_io_error=True)
             merged_tr = dict(fresh_cache.get("translations") or {}) if isinstance(fresh_cache.get("translations"), dict) else {}
             merged_tr.update(new_tr_map)
             fresh_cache["translations"] = merged_tr
@@ -2359,6 +2365,8 @@ class GeminiAIService:
         mode = cfg.get("routingMode", "auto")
         preferred = str(cfg.get("preferredModel") or "").strip()
         if mode == "manual" and preferred:
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", preferred) or ".." in preferred:
+                raise ValueError("Geçersiz preferredModel formatı")
             return [preferred]
 
         discovered_ids = [
@@ -2861,10 +2869,10 @@ class GeminiAIService:
         reason_hint = "1-2 cümle Türkçe gerekçe" if spoiler_level == "off" else "1-2 cümle spoylersız Türkçe gerekçe"
         system_prompt = cls._build_alcheire_system_prompt(
             "Kullanıcının ruh haline, isteğine, izlediklerine, puanlarına, İzlenecekler listesine ve son sahne notlarına göre 5 ila 6 anime öner. "
-            "Hem kütüphanede olanlardan hem de kütüphanede olmayan (downloadQuery ile aranabilecek) güçlü adaylardan karışım sun (kullanıcı özellikle sadece kütüphane ya da sadece yeni seri istemedikçe). "
+            "Hem kütüphanede olanlardan hem de kütüphanede olmayan (searchQuery ile aranabilecek) güçlü adaylardan karışım sun (kullanıcı özellikle sadece kütüphane ya da sadece yeni seri istemedikçe). "
             "Kütüphanede 'purged: true' veya (episodes > 0 ve watchedEpisodes >= episodes) olanları bitirilmiş say ve tekrar önerme (kullanıcı tekrar izlemek istediğini belirtmedikçe). "
             "SADECE geçerli JSON döndür:\n"
-            f'{{"summary": "1-2 cümle Türkçe özet", "recommendations": [{{"title": "Anime Adı", "inLibrary": true, "localId": "varsa kütüphanedeki id yoksa boş", "matchScore": 94, "genres": ["Tür1", "Tür2"], "reason": "{reason_hint}", "downloadQuery": "İndirme/arama için İngilizce veya Romaji ad"}}]}}'
+            f'{{"summary": "1-2 cümle Türkçe özet", "recommendations": [{{"title": "Anime Adı", "inLibrary": true, "localId": "varsa kütüphanedeki id yoksa boş", "matchScore": 94, "genres": ["Tür1", "Tür2"], "reason": "{reason_hint}", "searchQuery": "Arama için İngilizce veya Romaji ad"}}]}}'
         )
         try:
             raw_text, used_model = cls._call_gemini(
@@ -2897,7 +2905,7 @@ class GeminiAIService:
                 "matchScore": max(1, min(100, int(rec.get("matchScore") or 85))),
                 "genres": [str(g) for g in (rec.get("genres") or (matched.get("genres") if matched else []) or [])[:4]],
                 "reason": str(rec.get("reason") or "").strip(),
-                "downloadQuery": str(rec.get("downloadQuery") or title).strip(),
+                "searchQuery": str(rec.get("searchQuery") or title).strip(),
             })
         return {
             "status": "ok",
@@ -3554,7 +3562,7 @@ class GeminiAIService:
 
         merged_descs[lang] = result_text
         with _enrich_cache_lock:
-            fresh_cache = _read_json_dict(resolve_runtime_path("ENRICH_CACHE_PATH"), _enrich_cache_lock)
+            fresh_cache = _read_json_dict(resolve_runtime_path("ENRICH_CACHE_PATH"), _enrich_cache_lock, raise_on_io_error=True)
             entry = dict(fresh_cache.get(canonical_id) or {})
             entry_descs = dict(entry.get("descriptions") or {}) if isinstance(entry.get("descriptions"), dict) else {}
             entry_descs.update(merged_descs)

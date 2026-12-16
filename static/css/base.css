@@ -127,13 +127,13 @@
     }
     input[type=range] { accent-color: var(--accent-color); }
     body {
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
       background-color: var(--ash-canvas, #09090b);
       color: #f4f4f5;
       overflow-x: clip;
     }
     h1, h2, h3, h4, .font-heading {
-      font-family: 'Outfit', sans-serif;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
     }
     /* Minimalist Dark Scrollbars */
     ::-webkit-scrollbar { width: 7px; height: 7px; }

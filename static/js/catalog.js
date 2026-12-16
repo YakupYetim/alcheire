@@ -3252,7 +3252,7 @@
           notesList.innerHTML = notes.map(n => `
             <div class="flex items-center justify-between gap-3 rounded-xl bg-zinc-950/70 border border-white/[0.06] px-3 py-2 text-xs">
               <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                <button type="button" data-anime-id="${escapeHtmlStr(anime.id)}" data-ep-id="${escapeHtmlStr(n.epId)}" data-sec="${n.time}" onclick="openAnimeDetails(this.dataset.animeId, this.dataset.epId, true, { startTimeSec: Number(this.dataset.sec) })" class="px-2 py-1 rounded-lg bg-accent-subtle text-accent border border-accent-subtle font-mono text-[10px] font-semibold shrink-0 hover:opacity-85 transition">
+                <button type="button" data-anime-id="${escapeHtmlStr(anime.id)}" data-ep-id="${escapeHtmlStr(n.epId)}" data-sec="${Number(n.time) || 0}" onclick="openAnimeDetails(this.dataset.animeId, this.dataset.epId, true, { startTimeSec: Number(this.dataset.sec) })" class="px-2 py-1 rounded-lg bg-accent-subtle text-accent border border-accent-subtle font-mono text-[10px] font-semibold shrink-0 hover:opacity-85 transition">
                   ${escapeHtmlStr(t('series.note_chip_label', { ep: Number(n.episodeNumber) || 0, time: formatTime(n.time) }))}
                 </button>
                 <span class="text-zinc-200 truncate" title="${escapeHtmlStr(n.text)}">${escapeHtmlStr(n.text)}</span>

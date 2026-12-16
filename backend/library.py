@@ -1614,7 +1614,7 @@ class MediaLibraryService:
                 if not isinstance(entry, dict):
                     continue
                 matched = False
-                if mapped_al_id and str(entry.get("mediaId") or "") == str(mapped_al_id):
+                if mapped_al_id and str(entry.get("anilistId") or entry.get("mediaId") or "") == str(mapped_al_id):
                     matched = True
                 elif title_low:
                     et = re.sub(r"[^a-z0-9]+", "", str(entry.get("title") or "").lower())

@@ -37,9 +37,6 @@
       }
     }
   </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <style data-bundle-src="static/css/base.css">
     :root {
       color-scheme: dark;
@@ -170,13 +167,13 @@
     }
     input[type=range] { accent-color: var(--accent-color); }
     body {
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
       background-color: var(--ash-canvas, #09090b);
       color: #f4f4f5;
       overflow-x: clip;
     }
     h1, h2, h3, h4, .font-heading {
-      font-family: 'Outfit', sans-serif;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
     }
     /* Minimalist Dark Scrollbars */
     ::-webkit-scrollbar { width: 7px; height: 7px; }
@@ -2170,11 +2167,13 @@
               var raw = String(u || '').trim();
               if (!raw) return fb;
               var low = raw.toLowerCase();
-              if (low.indexOf('http://') === 0 || low.indexOf('https://') === 0 || low.indexOf('/') === 0 || low.indexOf('blob:') === 0 || low.indexOf('data:image/svg+xml') === 0) return raw;
+              if (low.indexOf('//') === 0 || low.indexOf('/\\') === 0 || low.indexOf('data:image/svg+xml') === 0) return fb;
+              if (low.indexOf('http://') === 0 || low.indexOf('https://') === 0 || low.indexOf('/') === 0 || low.indexOf('blob:') === 0) return raw;
               return fb;
             };
-            var fbSvg = '/api/posters/' + animeId + '.svg';
-            var resolvedCover = safeUrl((anime && anime.coverImage) || ('/api/posters/' + animeId + '.jpg'), fbSvg);
+            var encAnimeId = encodeURIComponent(String(animeId || ''));
+            var fbSvg = '/api/posters/' + encAnimeId + '.svg';
+            var resolvedCover = safeUrl((anime && anime.coverImage) || ('/api/posters/' + encAnimeId + '.jpg'), fbSvg);
             var imgEl = document.getElementById('heroCoverImg');
             if (imgEl) {
               imgEl.onerror = function () { imgEl.onerror = null; imgEl.src = fbSvg; };
@@ -3091,15 +3090,6 @@
                             <button id="sleepCancelBtn" type="button" onclick="cancelSleepTimer(true)" class="hidden min-h-[30px] px-2.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-800/70 text-[11px] font-semibold text-rose-200 transition">
                               İptal
                             </button>
-                          </div>
-                          <!-- PC Power Action -->
-                          <div id="sleepPcActionWrap" class="hidden rounded-lg bg-white/[0.03] border border-white/[0.06] p-1.5 space-y-1">
-                            <label for="sleepPcPowerSelect" class="block text-[10px] text-zinc-400">Süre dolunca bilgisayar eylemi (son 30sn uyarılı):</label>
-                            <select id="sleepPcPowerSelect" onchange="setSleepPcPowerAction(this.value)" class="w-full min-h-[28px] bg-[#0C0E14] border border-zinc-800 rounded-lg px-2 py-0.5 text-[11px] text-zinc-200 outline-none focus:border-accent">
-                              <option value="none">Sadece videoyu duraklat (Önerilen)</option>
-                              <option value="sleep">Windows'u Uyut (Sleep)</option>
-                              <option value="shutdown">Windows'u Kapat (Shutdown)</option>
-                            </select>
                           </div>
                         </div>
 
@@ -4589,8 +4579,8 @@
                   <input id="gsetAnilistUsernameInput" type="text" placeholder="AniList username" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-white outline-none focus:border-accent">
                 </div>
                 <div>
-                  <label for="gsetAnilistTokenInput" class="block text-[11px] text-zinc-400 mb-1">OAuth Token (Yalnızca tarayıcıda saklanır)</label>
-                  <input id="gsetAnilistTokenInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="AniList yazma tokenı" class="ash-secret-input w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-white outline-none focus:border-accent">
+                  <label for="gsetAnilistTokenInput" class="block text-[11px] text-zinc-400 mb-1">OAuth Token (Yerel sunucuda saklanır)</label>
+                  <input id="gsetAnilistTokenInput" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="AniList yazma tokenı" class="ash-secret-input w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-white outline-none focus:border-accent">
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-2">
@@ -4779,7 +4769,7 @@
             <div class="space-y-3 border-t border-zinc-800/80 pt-4">
               <div>
                 <label class="block text-xs font-semibold text-zinc-200 mb-1">Google AI Studio API Anahtarı</label>
-                <input id="aiApiKeyInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="Yeni anahtar yapıştır (AIza...)"
+                <input id="aiApiKeyInput" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="Yeni anahtar yapıştır (AIza...)"
                   class="ash-secret-input w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-zinc-500">
                 <p id="aiDiscoveredSummary" class="text-[11px] text-zinc-400 mt-1">
                   Ücretsiz anahtar için <span class="text-zinc-300">aistudio.google.com</span> üzerinden API key oluşturup buraya yapıştırın.
@@ -5173,8 +5163,8 @@
             <input id="anilistUsernameInput" type="text" placeholder="AniList username" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-accent">
           </div>
           <div class="md:col-span-5">
-            <label for="anilistTokenInput" class="block text-[10px] text-zinc-400 mb-1">OAuth Access Token (Yalnızca bu tarayıcıda saklanır)</label>
-            <input id="anilistTokenInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" oninput="saveAniListToken(this.value)" placeholder="Yazma, favoriler &amp; özel listeler için token" class="ash-secret-input w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-accent">
+            <label for="anilistTokenInput" class="block text-[10px] text-zinc-400 mb-1">OAuth Access Token (Yerel sunucuda saklanır)</label>
+            <input id="anilistTokenInput" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" oninput="saveAniListToken(this.value)" placeholder="Yazma, favoriler &amp; özel listeler için token" class="ash-secret-input w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-accent">
           </div>
           <div class="md:col-span-3 flex items-end gap-1.5">
             <button type="button" id="anilistHeaderRefreshBtn" onclick="refreshAniListAccount(true)" class="w-full min-h-[32px] px-3 py-1.5 rounded-lg ash-btn-primary text-xs font-semibold inline-flex items-center justify-center gap-1.5">
@@ -10187,8 +10177,8 @@ const I18N_PHRASES = {
   'Alt "Son Anime Haberleri" Şeridi': ['Bottom "Latest Anime News" Strip', 'Untere "Aktuelle News"-Leiste'],
   'AniList Bağlantısı & Çevrimdışı Eşitleme': ['AniList Connection & Offline Sync', 'AniList-Verbindung & Offline-Sync'],
   'Otomatik bölüm işaretleme (Auto-Scrobble) ve internet yokken biriken senkron kuyruğu.': ['Automatic episode scrobbling and offline sync queue.', 'Automatisches Scrobbling & Offline-Warteschlange.'],
-  'OAuth Access Token (Yalnızca bu tarayıcıda saklanır)': ['OAuth Access Token (Stored only in this browser)', 'OAuth Access Token (Nur in diesem Browser gespeichert)'],
-  'OAuth Token (Yalnızca tarayıcıda saklanır)': ['OAuth Token (Browser-only)', 'OAuth-Token (Nur im Browser)'],
+  'OAuth Access Token (Yerel sunucuda saklanır)': ['OAuth Access Token (Stored on local server)', 'OAuth Access Token (Auf lokalem Server gespeichert)'],
+  'OAuth Token (Yerel sunucuda saklanır)': ['OAuth Token (Stored on local server)', 'OAuth-Token (Auf lokalem Server gespeichert)'],
   'AniList Bilgilerini Kaydet': ['Save AniList Credentials', 'AniList-Daten speichern'],
   'Tokenı Temizle': ['Clear Token', 'Token löschen'],
   'Auto-Scrobble: Bölüm %90 izlendiğinde AniList ilerlemesini otomatik işle': ['Auto-Scrobble: Automatically update AniList at 90% progress', 'Auto-Scrobble: AniList bei 90% automatisch aktualisieren'],
@@ -15351,7 +15341,7 @@ if (typeof window !== 'undefined') {
           notesList.innerHTML = notes.map(n => `
             <div class="flex items-center justify-between gap-3 rounded-xl bg-zinc-950/70 border border-white/[0.06] px-3 py-2 text-xs">
               <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                <button type="button" data-anime-id="${escapeHtmlStr(anime.id)}" data-ep-id="${escapeHtmlStr(n.epId)}" data-sec="${n.time}" onclick="openAnimeDetails(this.dataset.animeId, this.dataset.epId, true, { startTimeSec: Number(this.dataset.sec) })" class="px-2 py-1 rounded-lg bg-accent-subtle text-accent border border-accent-subtle font-mono text-[10px] font-semibold shrink-0 hover:opacity-85 transition">
+                <button type="button" data-anime-id="${escapeHtmlStr(anime.id)}" data-ep-id="${escapeHtmlStr(n.epId)}" data-sec="${Number(n.time) || 0}" onclick="openAnimeDetails(this.dataset.animeId, this.dataset.epId, true, { startTimeSec: Number(this.dataset.sec) })" class="px-2 py-1 rounded-lg bg-accent-subtle text-accent border border-accent-subtle font-mono text-[10px] font-semibold shrink-0 hover:opacity-85 transition">
                   ${escapeHtmlStr(t('series.note_chip_label', { ep: Number(n.episodeNumber) || 0, time: formatTime(n.time) }))}
                 </button>
                 <span class="text-zinc-200 truncate" title="${escapeHtmlStr(n.text)}">${escapeHtmlStr(n.text)}</span>
@@ -19811,26 +19801,15 @@ if (typeof window !== 'undefined') {
       mode: 'off', // 'off' | 'countdown' | 'end_of_episode'
       endTimestamp: 0,
       presetMinutes: 0,
-      pcAction: 'none', // 'none' | 'sleep' | 'shutdown'
       warningActive: false,
       warningStartedAt: 0,
-      powerTriggered: false,
-      shutdownPendingCancel: false,
-      shutdownCancelTimer: null,
       intervalId: null,
       lastBannerTitle: '',
       lastBannerSub: ''
     };
 
     function initSleepTimerPcVisibility() {
-      const wrap = document.getElementById('sleepPcActionWrap');
-      const sel = document.getElementById('sleepPcPowerSelect');
-      const isLocal = typeof isLocalHostClient === 'function' && isLocalHostClient();
-      if (wrap) wrap.classList.toggle('hidden', !isLocal);
-      if (!isLocal) {
-        sleepTimerState.pcAction = 'none';
-        if (sel) sel.value = 'none';
-      }
+      // Sleep timer operates strictly in playback-pause mode.
     }
 
     function positionToolsPopover() {
@@ -19937,39 +19916,14 @@ if (typeof window !== 'undefined') {
       }
     }
 
-    function setSleepPcPowerAction(action) {
-      const isLocal = typeof isLocalHostClient === 'function' && isLocalHostClient();
-      const valid = isLocal && ['none', 'sleep', 'shutdown'].includes(action) ? action : 'none';
-      sleepTimerState.pcAction = valid;
-      const sel = document.getElementById('sleepPcPowerSelect');
-      if (sel) sel.value = valid;
-      if (sleepTimerState.warningActive) {
-        const remSec = sleepTimerState.mode === 'countdown'
-          ? Math.max(1, Math.ceil((sleepTimerState.endTimestamp - Date.now()) / 1000))
-          : (video && Number.isFinite(video.duration) ? Math.max(1, Math.ceil(video.duration - (video.currentTime || 0))) : 30);
-        _showSleepWarningBanner(remSec, sleepTimerState.mode === 'end_of_episode');
-      }
-      if (valid === 'sleep') {
-        showPlayerToast(t('player.sleep_pc_sleep'), 'moon');
-      } else if (valid === 'shutdown') {
-        showPlayerToast(t('player.sleep_pc_shutdown'), 'power');
-      }
-    }
-
     function setSleepTimerMinutes(minutes) {
       const mins = Math.max(1, Math.min(360, Number(minutes) || 15));
       if (sleepTimerState.intervalId) clearInterval(sleepTimerState.intervalId);
-      if (sleepTimerState.shutdownCancelTimer) {
-        clearTimeout(sleepTimerState.shutdownCancelTimer);
-        sleepTimerState.shutdownCancelTimer = null;
-      }
       sleepTimerState.mode = 'countdown';
       sleepTimerState.presetMinutes = mins;
       sleepTimerState.endTimestamp = Date.now() + mins * 60000;
       sleepTimerState.warningActive = false;
       sleepTimerState.warningStartedAt = 0;
-      sleepTimerState.powerTriggered = false;
-      sleepTimerState.shutdownPendingCancel = false;
       _hideSleepWarningBanner();
       sleepTimerState.intervalId = setInterval(tickSleepTimer, 1000);
       updateSleepTimerUI();
@@ -19981,17 +19935,11 @@ if (typeof window !== 'undefined') {
         clearInterval(sleepTimerState.intervalId);
         sleepTimerState.intervalId = null;
       }
-      if (sleepTimerState.shutdownCancelTimer) {
-        clearTimeout(sleepTimerState.shutdownCancelTimer);
-        sleepTimerState.shutdownCancelTimer = null;
-      }
       sleepTimerState.mode = 'end_of_episode';
       sleepTimerState.presetMinutes = 0;
       sleepTimerState.endTimestamp = 0;
       sleepTimerState.warningActive = false;
       sleepTimerState.warningStartedAt = 0;
-      sleepTimerState.powerTriggered = false;
-      sleepTimerState.shutdownPendingCancel = false;
       _hideSleepWarningBanner();
       updateSleepTimerUI();
       checkSleepTimerEndOfEpisodeWarning();
@@ -20016,35 +19964,18 @@ if (typeof window !== 'undefined') {
     }
 
     function cancelSleepTimer(showToast = false) {
-      const shouldCancelOsShutdown = (sleepTimerState.powerTriggered || sleepTimerState.shutdownPendingCancel) &&
-        sleepTimerState.pcAction === 'shutdown' &&
-        typeof isLocalHostClient === 'function' &&
-        isLocalHostClient();
       if (sleepTimerState.intervalId) {
         clearInterval(sleepTimerState.intervalId);
         sleepTimerState.intervalId = null;
-      }
-      if (sleepTimerState.shutdownCancelTimer) {
-        clearTimeout(sleepTimerState.shutdownCancelTimer);
-        sleepTimerState.shutdownCancelTimer = null;
       }
       sleepTimerState.mode = 'off';
       sleepTimerState.endTimestamp = 0;
       sleepTimerState.presetMinutes = 0;
       sleepTimerState.warningActive = false;
       sleepTimerState.warningStartedAt = 0;
-      sleepTimerState.powerTriggered = false;
-      sleepTimerState.shutdownPendingCancel = false;
       _hideSleepWarningBanner();
       updateSleepTimerUI();
-      if (shouldCancelOsShutdown) {
-        apiFetch('/api/system/power-action', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'cancel_shutdown', confirm: true })
-        }).catch(() => {});
-      }
-      if (showToast) showPlayerToast(t(shouldCancelOsShutdown ? 'player.sleep_shutdown_cancelled' : 'player.sleep_cancelled'), 'ban');
+      if (showToast) showPlayerToast(t('player.sleep_cancelled'), 'ban');
     }
 
     function _isWatchPageVisible() {
@@ -20068,7 +19999,7 @@ if (typeof window !== 'undefined') {
     }
 
     function syncSleepWarningBannerPlacement() {
-      if (!sleepTimerState.warningActive && !sleepTimerState.shutdownPendingCancel) {
+      if (!sleepTimerState.warningActive) {
         _hideSleepWarningBanner();
         return;
       }
@@ -20079,20 +20010,10 @@ if (typeof window !== 'undefined') {
       if (gBanner) gBanner.classList.toggle('hidden', watchVisible);
     }
 
-    function _showSleepWarningBanner(remainingSec, isEndOfEp = false, customTitle = '', customSub = '', isShutdownGrace = false) {
+    function _showSleepWarningBanner(remainingSec, isEndOfEp = false, customTitle = '', customSub = '') {
       const secs = Math.max(1, Math.ceil(Number(remainingSec) || 1));
-      const isLocal = typeof isLocalHostClient === 'function' && isLocalHostClient();
       const titleText = customTitle || t(isEndOfEp ? 'player.sleep_warn_end_ep' : 'player.sleep_warn_timer', { sec: secs });
-      let subText = customSub;
-      if (!subText) {
-        if (isLocal && sleepTimerState.pcAction === 'sleep') {
-          subText = t('player.sleep_sub_pc_sleep');
-        } else if (isLocal && sleepTimerState.pcAction === 'shutdown') {
-          subText = t('player.sleep_sub_pc_shutdown');
-        } else {
-          subText = t('player.sleep_sub_pause');
-        }
-      }
+      const subText = customSub || t('player.sleep_sub_pause');
       sleepTimerState.lastBannerTitle = titleText;
       sleepTimerState.lastBannerSub = subText;
       if (!sleepTimerState.warningStartedAt) {
@@ -20116,8 +20037,8 @@ if (typeof window !== 'undefined') {
       targets.forEach(item => {
         if (item.title) item.title.textContent = titleText;
         if (item.sub) item.sub.textContent = subText;
-        if (item.ext) item.ext.classList.toggle('hidden', Boolean(isShutdownGrace));
-        if (item.cancel) { if (isShutdownGrace) setElementIconText(item.cancel, 'ban', t('player.sleep_cancel_shutdown_btn'), 'w-3.5 h-3.5'); else item.cancel.textContent = t('player.sleep_cancel_btn'); }
+        if (item.ext) item.ext.classList.remove('hidden');
+        if (item.cancel) item.cancel.textContent = t('player.sleep_cancel_btn');
       });
       syncSleepWarningBannerPlacement();
     }
@@ -20126,15 +20047,9 @@ if (typeof window !== 'undefined') {
       const statusEl = document.getElementById('sleepTimerStatusLabel');
       const cancelBtn = document.getElementById('sleepCancelBtn');
       const endEpBtn = document.getElementById('sleepEndOfEpBtn');
-      const pcSel = document.getElementById('sleepPcPowerSelect');
-
-      if (pcSel) pcSel.value = sleepTimerState.pcAction || 'none';
 
       if (statusEl) {
-        if (sleepTimerState.shutdownPendingCancel) {
-          statusEl.textContent = t('player.sleep_status_cancellable');
-          statusEl.className = 'text-[10px] font-mono text-rose-300 font-bold';
-        } else if (sleepTimerState.mode === 'countdown') {
+        if (sleepTimerState.mode === 'countdown') {
           const remSec = Math.max(0, Math.ceil((sleepTimerState.endTimestamp - Date.now()) / 1000));
           statusEl.textContent = t('player.sleep_status_remaining', { time: formatTime(remSec) });
           statusEl.className = 'text-[10px] font-mono text-accent font-semibold';
@@ -20148,7 +20063,7 @@ if (typeof window !== 'undefined') {
       }
 
       if (cancelBtn) {
-        cancelBtn.classList.toggle('hidden', sleepTimerState.mode === 'off' && !sleepTimerState.shutdownPendingCancel);
+        cancelBtn.classList.toggle('hidden', sleepTimerState.mode === 'off');
       }
 
       document.querySelectorAll('.sleep-preset-btn').forEach(btn => {
@@ -20205,43 +20120,14 @@ if (typeof window !== 'undefined') {
       if (sleepTimerState.mode !== 'end_of_episode') {
         return false;
       }
-      const isLocal = typeof isLocalHostClient === 'function' && isLocalHostClient();
-      const hasPcPower = isLocal && (sleepTimerState.pcAction === 'sleep' || sleepTimerState.pcAction === 'shutdown');
-      const warnedMs = sleepTimerState.warningStartedAt ? (Date.now() - sleepTimerState.warningStartedAt) : 0;
-
-      // Guarantee a full 30s cancellable warning before OS sleep/shutdown if user skipped to end or clip was short
-      if (hasPcPower && (!sleepTimerState.warningActive || warnedMs < 15000)) {
-        if (typeof cancelAutoAdvance === 'function') cancelAutoAdvance();
-        if (video && !video.paused) {
-          try { video.pause(); } catch (_) {}
-        }
-
-        if (sleepTimerState.intervalId) clearInterval(sleepTimerState.intervalId);
-        sleepTimerState.mode = 'countdown';
-        sleepTimerState.presetMinutes = 0;
-        sleepTimerState.endTimestamp = Date.now() + 30000;
-        sleepTimerState.warningActive = true;
-        sleepTimerState.warningStartedAt = Date.now();
-        _showSleepWarningBanner(30, false);
-        sleepTimerState.intervalId = setInterval(tickSleepTimer, 1000);
-        updateSleepTimerUI();
-        showPlayerToast(t('player.sleep_end_ep_countdown'), 'moon');
-        return true;
-      }
-
       triggerSleepTimerAction('end_of_episode');
       return true;
     }
 
     async function triggerSleepTimerAction(source = 'countdown') {
-      const pcAction = sleepTimerState.pcAction;
       if (sleepTimerState.intervalId) {
         clearInterval(sleepTimerState.intervalId);
         sleepTimerState.intervalId = null;
-      }
-      if (sleepTimerState.shutdownCancelTimer) {
-        clearTimeout(sleepTimerState.shutdownCancelTimer);
-        sleepTimerState.shutdownCancelTimer = null;
       }
       sleepTimerState.mode = 'off';
       sleepTimerState.endTimestamp = 0;
@@ -20259,67 +20145,6 @@ if (typeof window !== 'undefined') {
       const msg = t(source === 'end_of_episode' ? 'player.sleep_done_end_ep' : 'player.sleep_done_timer');
       showPlayerToast(msg);
       showFloatingToast(msg);
-
-      if (typeof isLocalHostClient === 'function' && isLocalHostClient() && (pcAction === 'sleep' || pcAction === 'shutdown')) {
-        sleepTimerState.powerTriggered = true;
-        if (pcAction === 'shutdown') {
-          sleepTimerState.shutdownPendingCancel = true;
-          _showSleepWarningBanner(
-            5,
-            false,
-            t('player.sleep_win_shutdown_title'),
-            t('player.sleep_win_shutdown_sub'),
-            true
-          );
-          updateSleepTimerUI();
-          sleepTimerState.shutdownCancelTimer = setTimeout(() => {
-            sleepTimerState.shutdownPendingCancel = false;
-            sleepTimerState.shutdownCancelTimer = null;
-            sleepTimerState.powerTriggered = false;
-            sleepTimerState.pcAction = 'none';
-            _hideSleepWarningBanner();
-            updateSleepTimerUI();
-          }, 6000);
-        }
-        try {
-          const res = await apiFetch('/api/system/power-action', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: pcAction, confirm: true })
-          });
-          const data = await res.json().catch(() => ({}));
-          if (res.ok) {
-            if (pcAction !== 'shutdown') {
-              sleepTimerState.powerTriggered = false;
-              sleepTimerState.pcAction = 'none';
-              updateSleepTimerUI();
-            }
-            showFloatingToast(data.message || t(pcAction === 'sleep' ? 'player.sleep_win_sleeping' : 'player.sleep_win_shutting_down'));
-          } else {
-            if (sleepTimerState.shutdownCancelTimer) {
-              clearTimeout(sleepTimerState.shutdownCancelTimer);
-              sleepTimerState.shutdownCancelTimer = null;
-            }
-            sleepTimerState.shutdownPendingCancel = false;
-            sleepTimerState.powerTriggered = false;
-            sleepTimerState.pcAction = 'none';
-            _hideSleepWarningBanner();
-            updateSleepTimerUI();
-            showFloatingToast(data.error || t('player.sleep_power_err'));
-          }
-        } catch (err) {
-          if (sleepTimerState.shutdownCancelTimer) {
-            clearTimeout(sleepTimerState.shutdownCancelTimer);
-            sleepTimerState.shutdownCancelTimer = null;
-          }
-          sleepTimerState.shutdownPendingCancel = false;
-          sleepTimerState.powerTriggered = false;
-          sleepTimerState.pcAction = 'none';
-          _hideSleepWarningBanner();
-          updateSleepTimerUI();
-          showFloatingToast(t('player.sleep_power_net_err'));
-        }
-      }
     }
 
     /* =========================================================================
@@ -23100,8 +22925,14 @@ if (typeof window !== 'undefined') {
             db.createObjectStore(OFFLINE_VAULT_IDB_CHUNKS_STORE);
           }
         };
+        let settled = false;
         req.onsuccess = () => {
           const db = req.result;
+          if (settled) {
+            try { db.close(); } catch (_) {}
+            return;
+          }
+          settled = true;
           db.onclose = () => { _invalidateCachedVaultDb(); };
           db.onversionchange = () => {
             _invalidateCachedVaultDb();
@@ -23110,11 +22941,16 @@ if (typeof window !== 'undefined') {
           resolve(db);
         };
         req.onerror = () => {
+          if (settled) return;
+          settled = true;
           _invalidateCachedVaultDb();
           reject(req.error || new Error(t('vault.idb_open_err')));
         };
         req.onblocked = () => {
+          if (settled) return;
+          settled = true;
           _invalidateCachedVaultDb();
+          reject(new Error(t('vault.idb_open_err')));
         };
       });
       return _cachedVaultDbPromise;
@@ -23366,25 +23202,26 @@ if (typeof window !== 'undefined') {
       const key = (meta && meta.fileKey) ? meta.fileKey : getVaultFileKey(epId);
       const baseKey = getVaultFileKey(epId);
       if (hasOpfsSupport()) {
+        let dir = null;
         try {
-          const dir = await getOpfsVaultDir();
-          await dir.removeEntry(key);
+          dir = await getOpfsVaultDir();
+        } catch (_) {}
+        if (dir) {
+          try { await dir.removeEntry(key); } catch (_) {}
           if (baseKey && baseKey !== key) {
             try { await dir.removeEntry(baseKey); } catch (_) {}
           }
-        } catch (e) {}
+        }
       }
       if (hasIndexedDbSupport()) {
-        try {
-          await deleteBlobFromIdb(key);
-          await deleteBlobFromIdb(key + '__subs');
-          if (baseKey && baseKey !== key) {
-            try { await deleteBlobFromIdb(baseKey); } catch (_) {}
-            try { await deleteBlobFromIdb(baseKey + '__subs'); } catch (_) {}
-          }
-        } catch (e) {}
+        try { await deleteBlobFromIdb(key); } catch (_) {}
+        try { await deleteBlobFromIdb(key + '__subs'); } catch (_) {}
+        if (baseKey && baseKey !== key) {
+          try { await deleteBlobFromIdb(baseKey); } catch (_) {}
+          try { await deleteBlobFromIdb(baseKey + '__subs'); } catch (_) {}
+        }
       }
-      await cleanupPartialDataForEpisode(epId, key);
+      try { await cleanupPartialDataForEpisode(epId, key); } catch (_) {}
       delete offlineVaultIndex[epId];
       persistOfflineVaultIndex();
       refreshOfflineVaultUI();
@@ -23520,9 +23357,13 @@ if (typeof window !== 'undefined') {
       if (lastKnownServerReachable !== null) {
         applyVaultConnectionStatUI(lastKnownServerReachable);
       }
-      checkServerReachable(4000).then((ok) => {
-        applyVaultConnectionStatUI(ok);
-      });
+      checkServerReachable(4000)
+        .then((ok) => {
+          applyVaultConnectionStatUI(ok);
+        })
+        .catch(() => {
+          applyVaultConnectionStatUI(false);
+        });
     }
 
     function refreshOfflineVaultUI() {
@@ -25561,9 +25402,14 @@ if (typeof window !== 'undefined') {
     }
 
     async function manualSyncFromVaultModal() {
-      await syncUserStateFromServer();
-      await fetchLiveLibrary();
-      showFloatingToast(t('vault.synced_toast'), 3000, 'refresh');
+      try {
+        await syncUserStateFromServer();
+        await fetchLiveLibrary();
+        showFloatingToast(t('vault.synced_toast'), 3000, 'refresh');
+      } catch (err) {
+        console.error('[Vault] Manual sync failed:', err);
+        showFloatingToast(t('vault.unknown_err'), 3000, 'alert');
+      }
     }
 
     function setSeasonFilter(season) {
@@ -26261,10 +26107,10 @@ if (typeof window !== 'undefined') {
         const scoreNum = Number(it.score || 0);
         const isFav = Boolean(it.isFavorite || favSet.has(Number(it.anilistId)));
         const hasLocal = Boolean(it.localAnimeId && libraryCatalog.some(a => a.id === it.localAnimeId));
-        const dlQuery = it.englishTitle || it.title || '';
+        const searchQuery = it.englishTitle || it.title || '';
         const actionBtn = hasLocal
           ? `<button type="button" data-anime-id="${escapeHtmlStr(it.localAnimeId)}" onclick="closeAniListModal(); if(typeof openSeriesDetail==='function'){openSeriesDetail(this.dataset.animeId);}else{openAnimeDetails(this.dataset.animeId);}" class="px-2.5 py-1 rounded-lg ash-btn-primary text-[10px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0">${renderIcon('play', 'w-3 h-3')} ${escapeHtmlStr(t('anilist.open_local_btn'))}</button>`
-          : `<button type="button" data-al-query="${escapeHtmlStr(dlQuery)}" onclick="openAniListSearch(this.dataset.alQuery)" class="px-2.5 py-1 rounded-lg ash-btn-secondary text-[10px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0">${renderIcon('external', 'w-3 h-3')} ${escapeHtmlStr(t('anilist.search_anilist_btn'))}</button>`;
+          : `<button type="button" data-al-query="${escapeHtmlStr(searchQuery)}" onclick="openAniListSearch(this.dataset.alQuery)" class="px-2.5 py-1 rounded-lg ash-btn-secondary text-[10px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0">${renderIcon('external', 'w-3 h-3')} ${escapeHtmlStr(t('anilist.search_anilist_btn'))}</button>`;
         return `
           <div class="rounded-xl bg-zinc-900/80 border border-zinc-800 p-2.5 flex items-center gap-2.5">
             <div class="w-11 h-16 rounded-lg bg-zinc-950 border border-zinc-800 overflow-hidden shrink-0">
@@ -26619,9 +26465,13 @@ if (typeof window !== 'undefined') {
       closeAniListModal();
       const target = libraryCatalog.find(a => a.id === animeId);
       if (target && typeof openAnimeDetails === 'function') {
-        openAnimeDetails(animeId).then(() => {
-          if (typeof openMetadataModal === 'function') openMetadataModal();
-        });
+        Promise.resolve(openAnimeDetails(animeId))
+          .then(() => {
+            if (typeof openMetadataModal === 'function') openMetadataModal();
+          })
+          .catch((err) => {
+            console.error('[AniList] Failed to open anime metadata modal:', err);
+          });
       }
     }
 
@@ -27504,7 +27354,7 @@ if (typeof window !== 'undefined') {
           const genres = (r.genres || []).map(g => `<span class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 text-[10px]">${escapeHtmlStr(g)}</span>`).join('');
           const actionBtn = r.inLibrary && r.localId
             ? `<button data-anime-id="${escapeHtmlStr(r.localId)}" onclick="closeRecommendationsModal(); if(typeof openSeriesDetail==='function'){openSeriesDetail(this.dataset.animeId);}else{openAnimeDetails(this.dataset.animeId);}" class="px-2.5 py-1.5 rounded-lg ash-btn-primary text-[11px] font-semibold whitespace-nowrap">${renderIcon('play', 'w-3.5 h-3.5')} ${escapeHtmlStr(t('ai.open_in_lib'))}</button>`
-            : `<button data-al-query="${escapeHtmlStr(r.downloadQuery || r.title)}" onclick="closeRecommendationsModal(); openAniListSearch(this.dataset.alQuery)" class="px-2.5 py-1.5 rounded-lg ash-btn-secondary text-[11px] font-semibold whitespace-nowrap">${renderIcon('external', 'w-3.5 h-3.5')} ${escapeHtmlStr(t('ai.search_anilist'))}</button>`;
+            : `<button data-al-query="${escapeHtmlStr(r.searchQuery || r.title)}" onclick="closeRecommendationsModal(); openAniListSearch(this.dataset.alQuery)" class="px-2.5 py-1.5 rounded-lg ash-btn-secondary text-[11px] font-semibold whitespace-nowrap">${renderIcon('external', 'w-3.5 h-3.5')} ${escapeHtmlStr(t('ai.search_anilist'))}</button>`;
           const wlBtn = (!r.inLibrary || r.filesPurged) && typeof renderQuickWatchlistButtonHtml === 'function'
             ? renderQuickWatchlistButtonHtml({
                 title: r.title,

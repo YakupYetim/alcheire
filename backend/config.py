@@ -20,7 +20,21 @@ logger = logging.getLogger(__name__)
 SERVER_VERSION = "1.1.0"
 SERVER_START_TIME = time.time()
 DEFAULT_HOST = "127.0.0.1"
-DEFAULT_PORT = 5000
+
+
+def _resolve_default_port() -> int:
+    raw = str(os.environ.get("ALCHEIRE_PORT") or "").strip()
+    if raw:
+        try:
+            port_val = int(raw)
+            if 1024 <= port_val <= 65535:
+                return port_val
+        except ValueError:
+            pass
+    return 5000
+
+
+DEFAULT_PORT = _resolve_default_port()
 DEFAULT_CHUNK_SIZE = 16 * 1024 * 1024  # 16 MB chunk for open-ended byte ranges (deep CPU C-State battery optimization)
 READ_BUFFER_SIZE = 256 * 1024          # 256 KB binary pipe buffer
 
@@ -456,7 +470,7 @@ def _mask_secret(secret: str) -> str:
     return f"{s[:4]}••••{s[-4:]}" if len(s) > 8 else "••••"
 
 
-def load_ai_config() -> Dict[str, Any]:
+def load_ai_config(raise_on_io_error: bool = False) -> Dict[str, Any]:
     """Loads persisted Google Gemini API & Alcheire training settings from ai_config.json."""
     resolved_path = resolve_runtime_path("AI_CONFIG_PATH")
     default_secret_path = os.path.join(_SECRET_DATA_DIR, "ai_config.json")
@@ -466,11 +480,11 @@ def load_ai_config() -> Dict[str, Any]:
     ):
         legacy_path = os.path.join(PROJECT_ROOT, "ai_config.json")
         if os.path.isfile(legacy_path):
-            raw = _read_json_dict(legacy_path, _ai_config_lock)
+            raw = _read_json_dict(legacy_path, _ai_config_lock, raise_on_io_error=raise_on_io_error)
         else:
             raw = {}
     else:
-        raw = _read_json_dict(resolved_path, _ai_config_lock)
+        raw = _read_json_dict(resolved_path, _ai_config_lock, raise_on_io_error=raise_on_io_error)
     mode = str(raw.get("routingMode") or "auto").strip().lower()
     if mode not in ("auto", "manual"):
         mode = "auto"
@@ -521,20 +535,26 @@ def get_public_ai_config(cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]
 def save_ai_config(patch: Dict[str, Any]) -> Dict[str, Any]:
     """Updates ai_config.json atomically under lock and returns the full internal config."""
     with _ai_config_lock:
-        current = load_ai_config()
+        current = load_ai_config(raise_on_io_error=True)
         if patch.get("clearKey"):
             current["apiKey"] = ""
             current["discoveredModels"] = []
             current["lastTestedAt"] = 0
         elif "apiKey" in patch:
-            incoming_key = str(patch.get("apiKey") or "").strip()
+            raw_key = str(patch.get("apiKey") or "")
+            if any(ch in raw_key for ch in ("\r", "\n", "\x00")):
+                raise ValueError("API anahtarı geçersiz kontrol karakteri içeremez")
+            incoming_key = raw_key.strip()
             if incoming_key and "••••" not in incoming_key:
                 current["apiKey"] = incoming_key
         if "routingMode" in patch:
             mode = str(patch.get("routingMode") or "auto").strip().lower()
             current["routingMode"] = mode if mode in ("auto", "manual") else "auto"
         if "preferredModel" in patch:
-            current["preferredModel"] = str(patch.get("preferredModel") or "").strip()
+            pref = str(patch.get("preferredModel") or "").strip()
+            if pref and (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", pref) or ".." in pref):
+                raise ValueError("Geçersiz preferredModel formatı")
+            current["preferredModel"] = pref
         if "personaStyle" in patch:
             persona = str(patch.get("personaStyle") or "alcheire_curator").strip().lower()
             current["personaStyle"] = persona if persona in AI_PERSONA_STYLES else "alcheire_curator"
@@ -603,7 +623,7 @@ def get_stored_anilist_token() -> str:
     return load_anilist_config().get("token", "")
 
 
-def _read_json_dict(path: str, lock: Optional[Any] = None) -> Dict[str, Any]:
+def _read_json_dict(path: str, lock: Optional[Any] = None, raise_on_io_error: bool = False) -> Dict[str, Any]:
     """Thread-safe helper that loads a JSON object from disk, backing up corrupt files."""
     ctx = lock if lock is not None else contextlib.nullcontext()
     with ctx:
@@ -621,7 +641,13 @@ def _read_json_dict(path: str, lock: Optional[Any] = None) -> Dict[str, Any]:
             except Exception:
                 pass
             return {}
+        except OSError:
+            if raise_on_io_error:
+                raise
+            return {}
         except Exception:
+            if raise_on_io_error:
+                raise
             return {}
 
 
@@ -666,7 +692,7 @@ def _write_json_atomic(
                 delete=False,
             ) as f:
                 tmp_path = f.name
-                json.dump(payload, f, ensure_ascii=False, indent=2)
+                json.dump(payload, f, ensure_ascii=False, indent=2, allow_nan=False)
                 f.flush()
                 os.fsync(f.fileno())
             if private and os.name == "posix":
@@ -681,9 +707,9 @@ def _write_json_atomic(
             raise
 
 
-def load_custom_metadata() -> Dict[str, Dict[str, Any]]:
+def load_custom_metadata(raise_on_io_error: bool = False) -> Dict[str, Dict[str, Any]]:
     """Reads persistent user metadata overrides from custom_metadata.json."""
-    return _read_json_dict(resolve_runtime_path("CUSTOM_METADATA_PATH"), _custom_meta_lock)
+    return _read_json_dict(resolve_runtime_path("CUSTOM_METADATA_PATH"), _custom_meta_lock, raise_on_io_error=raise_on_io_error)
 
 
 def save_custom_metadata(all_meta: Dict[str, Dict[str, Any]]) -> None:
@@ -1163,9 +1189,9 @@ def _normalize_episode_notes(raw: Any) -> Dict[str, List[Dict[str, Any]]]:
     return clean
 
 
-def load_user_state() -> Dict[str, Any]:
+def load_user_state(raise_on_io_error: bool = False) -> Dict[str, Any]:
     """Loads synced multi-device watchHistory & userExtras from user_state.json."""
-    raw = _read_json_dict(resolve_runtime_path("USER_STATE_PATH"), _user_state_lock)
+    raw = _read_json_dict(resolve_runtime_path("USER_STATE_PATH"), _user_state_lock, raise_on_io_error=raise_on_io_error)
     extras = _default_user_extras()
     if isinstance(raw.get("userExtras"), dict):
         inc = raw["userExtras"]
@@ -1355,7 +1381,7 @@ def _merge_watch_history(existing: Optional[Dict[str, Any]], incoming: Dict[str,
 def save_user_state_patch(payload: Dict[str, Any], is_localhost: bool = True) -> Dict[str, Any]:
     """Merges incoming watchHistory/userExtras into user_state.json and returns updated state."""
     with _user_state_lock:
-        current = load_user_state()
+        current = load_user_state(raise_on_io_error=True)
         is_replace = bool(payload.get("replace"))
         if isinstance(payload.get("watchHistory"), dict):
             if is_replace:

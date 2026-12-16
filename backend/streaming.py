@@ -121,7 +121,13 @@ class StreamingMixin:
         # Security: Path Traversal Verification
         real_target = os.path.realpath(target_file_path)
         real_root = os.path.realpath(self.library_root)
-        if not (real_target == real_root or real_target.startswith(real_root + os.sep)):
+        norm_target = os.path.normcase(real_target)
+        norm_root = os.path.normcase(real_root)
+        try:
+            in_root = os.path.commonpath([norm_root, norm_target]) == norm_root
+        except ValueError:
+            in_root = False
+        if not in_root:
             self.send_error_response(403, "Access Denied: Path traversal detected")
             return
 
@@ -165,7 +171,6 @@ class StreamingMixin:
             self.send_response(304)
             self.send_header("ETag", etag)
             self.send_header("Accept-Ranges", "bytes")
-            self.send_header("Content-Length", "0")
             self._send_stream_security_headers()
             self.send_cors_headers()
             self.end_headers()

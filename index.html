@@ -41,9 +41,6 @@
       }
     }
   </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="/static/css/base.css">
   <link rel="stylesheet" href="/static/css/player.css">
   <link rel="stylesheet" href="/static/css/crimson_alchemy.css">
@@ -412,11 +409,13 @@
               var raw = String(u || '').trim();
               if (!raw) return fb;
               var low = raw.toLowerCase();
-              if (low.indexOf('http://') === 0 || low.indexOf('https://') === 0 || low.indexOf('/') === 0 || low.indexOf('blob:') === 0 || low.indexOf('data:image/svg+xml') === 0) return raw;
+              if (low.indexOf('//') === 0 || low.indexOf('/\\') === 0 || low.indexOf('data:image/svg+xml') === 0) return fb;
+              if (low.indexOf('http://') === 0 || low.indexOf('https://') === 0 || low.indexOf('/') === 0 || low.indexOf('blob:') === 0) return raw;
               return fb;
             };
-            var fbSvg = '/api/posters/' + animeId + '.svg';
-            var resolvedCover = safeUrl((anime && anime.coverImage) || ('/api/posters/' + animeId + '.jpg'), fbSvg);
+            var encAnimeId = encodeURIComponent(String(animeId || ''));
+            var fbSvg = '/api/posters/' + encAnimeId + '.svg';
+            var resolvedCover = safeUrl((anime && anime.coverImage) || ('/api/posters/' + encAnimeId + '.jpg'), fbSvg);
             var imgEl = document.getElementById('heroCoverImg');
             if (imgEl) {
               imgEl.onerror = function () { imgEl.onerror = null; imgEl.src = fbSvg; };
@@ -1333,15 +1332,6 @@
                             <button id="sleepCancelBtn" type="button" onclick="cancelSleepTimer(true)" class="hidden min-h-[30px] px-2.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-800/70 text-[11px] font-semibold text-rose-200 transition">
                               İptal
                             </button>
-                          </div>
-                          <!-- PC Power Action -->
-                          <div id="sleepPcActionWrap" class="hidden rounded-lg bg-white/[0.03] border border-white/[0.06] p-1.5 space-y-1">
-                            <label for="sleepPcPowerSelect" class="block text-[10px] text-zinc-400">Süre dolunca bilgisayar eylemi (son 30sn uyarılı):</label>
-                            <select id="sleepPcPowerSelect" onchange="setSleepPcPowerAction(this.value)" class="w-full min-h-[28px] bg-[#0C0E14] border border-zinc-800 rounded-lg px-2 py-0.5 text-[11px] text-zinc-200 outline-none focus:border-accent">
-                              <option value="none">Sadece videoyu duraklat (Önerilen)</option>
-                              <option value="sleep">Windows'u Uyut (Sleep)</option>
-                              <option value="shutdown">Windows'u Kapat (Shutdown)</option>
-                            </select>
                           </div>
                         </div>
 
@@ -2831,8 +2821,8 @@
                   <input id="gsetAnilistUsernameInput" type="text" placeholder="AniList username" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-white outline-none focus:border-accent">
                 </div>
                 <div>
-                  <label for="gsetAnilistTokenInput" class="block text-[11px] text-zinc-400 mb-1">OAuth Token (Yalnızca tarayıcıda saklanır)</label>
-                  <input id="gsetAnilistTokenInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="AniList yazma tokenı" class="ash-secret-input w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-white outline-none focus:border-accent">
+                  <label for="gsetAnilistTokenInput" class="block text-[11px] text-zinc-400 mb-1">OAuth Token (Yerel sunucuda saklanır)</label>
+                  <input id="gsetAnilistTokenInput" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="AniList yazma tokenı" class="ash-secret-input w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-white outline-none focus:border-accent">
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-2">
@@ -3021,7 +3011,7 @@
             <div class="space-y-3 border-t border-zinc-800/80 pt-4">
               <div>
                 <label class="block text-xs font-semibold text-zinc-200 mb-1">Google AI Studio API Anahtarı</label>
-                <input id="aiApiKeyInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="Yeni anahtar yapıştır (AIza...)"
+                <input id="aiApiKeyInput" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="Yeni anahtar yapıştır (AIza...)"
                   class="ash-secret-input w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-zinc-500">
                 <p id="aiDiscoveredSummary" class="text-[11px] text-zinc-400 mt-1">
                   Ücretsiz anahtar için <span class="text-zinc-300">aistudio.google.com</span> üzerinden API key oluşturup buraya yapıştırın.
@@ -3415,8 +3405,8 @@
             <input id="anilistUsernameInput" type="text" placeholder="AniList username" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-accent">
           </div>
           <div class="md:col-span-5">
-            <label for="anilistTokenInput" class="block text-[10px] text-zinc-400 mb-1">OAuth Access Token (Yalnızca bu tarayıcıda saklanır)</label>
-            <input id="anilistTokenInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" oninput="saveAniListToken(this.value)" placeholder="Yazma, favoriler &amp; özel listeler için token" class="ash-secret-input w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-accent">
+            <label for="anilistTokenInput" class="block text-[10px] text-zinc-400 mb-1">OAuth Access Token (Yerel sunucuda saklanır)</label>
+            <input id="anilistTokenInput" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" oninput="saveAniListToken(this.value)" placeholder="Yazma, favoriler &amp; özel listeler için token" class="ash-secret-input w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-accent">
           </div>
           <div class="md:col-span-3 flex items-end gap-1.5">
             <button type="button" id="anilistHeaderRefreshBtn" onclick="refreshAniListAccount(true)" class="w-full min-h-[32px] px-3 py-1.5 rounded-lg ash-btn-primary text-xs font-semibold inline-flex items-center justify-center gap-1.5">

@@ -655,10 +655,10 @@
         const scoreNum = Number(it.score || 0);
         const isFav = Boolean(it.isFavorite || favSet.has(Number(it.anilistId)));
         const hasLocal = Boolean(it.localAnimeId && libraryCatalog.some(a => a.id === it.localAnimeId));
-        const dlQuery = it.englishTitle || it.title || '';
+        const searchQuery = it.englishTitle || it.title || '';
         const actionBtn = hasLocal
           ? `<button type="button" data-anime-id="${escapeHtmlStr(it.localAnimeId)}" onclick="closeAniListModal(); if(typeof openSeriesDetail==='function'){openSeriesDetail(this.dataset.animeId);}else{openAnimeDetails(this.dataset.animeId);}" class="px-2.5 py-1 rounded-lg ash-btn-primary text-[10px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0">${renderIcon('play', 'w-3 h-3')} ${escapeHtmlStr(t('anilist.open_local_btn'))}</button>`
-          : `<button type="button" data-al-query="${escapeHtmlStr(dlQuery)}" onclick="openAniListSearch(this.dataset.alQuery)" class="px-2.5 py-1 rounded-lg ash-btn-secondary text-[10px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0">${renderIcon('external', 'w-3 h-3')} ${escapeHtmlStr(t('anilist.search_anilist_btn'))}</button>`;
+          : `<button type="button" data-al-query="${escapeHtmlStr(searchQuery)}" onclick="openAniListSearch(this.dataset.alQuery)" class="px-2.5 py-1 rounded-lg ash-btn-secondary text-[10px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0">${renderIcon('external', 'w-3 h-3')} ${escapeHtmlStr(t('anilist.search_anilist_btn'))}</button>`;
         return `
           <div class="rounded-xl bg-zinc-900/80 border border-zinc-800 p-2.5 flex items-center gap-2.5">
             <div class="w-11 h-16 rounded-lg bg-zinc-950 border border-zinc-800 overflow-hidden shrink-0">
@@ -1013,9 +1013,13 @@
       closeAniListModal();
       const target = libraryCatalog.find(a => a.id === animeId);
       if (target && typeof openAnimeDetails === 'function') {
-        openAnimeDetails(animeId).then(() => {
-          if (typeof openMetadataModal === 'function') openMetadataModal();
-        });
+        Promise.resolve(openAnimeDetails(animeId))
+          .then(() => {
+            if (typeof openMetadataModal === 'function') openMetadataModal();
+          })
+          .catch((err) => {
+            console.error('[AniList] Failed to open anime metadata modal:', err);
+          });
       }
     }
 

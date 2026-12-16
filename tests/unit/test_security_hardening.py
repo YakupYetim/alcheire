@@ -5,6 +5,7 @@ purge-files safety, SW route fixes, concurrent HTTP stress, and XSS prevention.
 """
 
 import ast
+import base64
 import http.client
 import io
 import json
@@ -15,6 +16,7 @@ import socket
 import tempfile
 import threading
 import unittest
+import urllib.request
 from unittest.mock import patch
 
 import server
@@ -682,6 +684,130 @@ class TestSecurityHardening(unittest.TestCase):
         finally:
             shutil.rmtree(stress_dir, ignore_errors=True)
             self.lib_service.invalidate_cache()
+
+    def test_redirect_strips_sensitive_headers_on_cross_host(self):
+        """3xx redirects to a different host strip Authorization, x-goog-api-key, and Cookie."""
+        handler = b_sec._SafePublicRedirectHandler()
+        orig_req = urllib.request.Request(
+            "https://api.example.com/v1/resource",
+            headers={
+                "Authorization": "Bearer secret-token",
+                "x-goog-api-key": "AIza-secret-key",
+                "Cookie": "sid=abc123",
+                "User-Agent": "Alcheire/Test",
+            },
+        )
+        with patch.object(b_sec, "_validate_public_http_url", side_effect=lambda u, *a, **kw: u):
+            cross_req = handler.redirect_request(
+                orig_req, None, 302, "Found", {}, "https://cdn.other-host.org/file"
+            )
+            cross_hdrs = {k.lower(): v for k, v in cross_req.header_items()}
+            self.assertNotIn("authorization", cross_hdrs)
+            self.assertNotIn("x-goog-api-key", cross_hdrs)
+            self.assertNotIn("cookie", cross_hdrs)
+            self.assertIn("user-agent", cross_hdrs)
+
+            same_req = handler.redirect_request(
+                orig_req, None, 302, "Found", {}, "https://api.example.com/v2/resource"
+            )
+            same_hdrs = {k.lower(): v for k, v in same_req.header_items()}
+            self.assertEqual(same_hdrs.get("authorization"), "Bearer secret-token")
+            self.assertEqual(same_hdrs.get("x-goog-api-key"), "AIza-secret-key")
+
+    def test_metadata_rejects_nan_infinity_and_out_of_range_rating(self):
+        """POST /api/metadata rejects NaN, Infinity, and out-of-range ratings with 400."""
+        json_hdr = {"Content-Type": "application/json"}
+        for bad_rating in ("NaN", "Infinity", "-Infinity", -0.5, 10.5):
+            st, _, _ = self._request(
+                "POST",
+                "/api/metadata",
+                {"animeId": "rating-guard-test", "rating": bad_rating},
+                headers=json_hdr,
+            )
+            self.assertEqual(st, 400, f"Expected 400 for rating={bad_rating!r}, got {st}")
+
+    def test_screenshots_save_and_update_note_lan_lock_and_magic_bytes(self):
+        """POST /api/screenshots save/update_note require localhost or LAN PIN and derive ext from magic bytes."""
+        json_hdr = {"Content-Type": "application/json"}
+        png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+        spoofed_data_url = "data:image/jpeg;base64," + base64.b64encode(png_bytes).decode("ascii")
+
+        with patch.object(server.StreamingRequestHandler, "_is_localhost_client", return_value=False), \
+             patch.dict(os.environ, {"ALCHEIRE_LAN_PIN": ""}, clear=False):
+            st_save, _, _ = self._request(
+                "POST",
+                "/api/screenshots",
+                {"action": "save", "animeId": "lan-test", "imageData": spoofed_data_url},
+                headers=json_hdr,
+            )
+            self.assertEqual(st_save, 403)
+            st_upd, _, _ = self._request(
+                "POST",
+                "/api/screenshots",
+                {"action": "update_note", "id": "shot_1", "note": "hi"},
+                headers=json_hdr,
+            )
+            self.assertEqual(st_upd, 403)
+
+        # On localhost, PNG bytes with image/jpeg data URL header must be saved with .png extension
+        st_ok, _, raw_ok = self._request(
+            "POST",
+            "/api/screenshots",
+            {"action": "save", "animeId": "magic-ext-test", "imageData": spoofed_data_url},
+            headers=json_hdr,
+        )
+        self.assertEqual(st_ok, 200)
+        saved_item = json.loads(raw_ok.decode("utf-8"))["item"]
+        self.assertTrue(saved_item["filename"].endswith(".png"), f"Expected .png from magic bytes, got {saved_item['filename']}")
+        # Clean up saved screenshot
+        self._request("POST", "/api/screenshots", {"action": "delete", "id": saved_item["id"]}, headers=json_hdr)
+
+    def test_library_expected_episodes_matches_anilist_id_key(self):
+        """MediaLibraryService._lookup_cached_expected_and_sequels matches entry['anilistId'] as well as mediaId."""
+        anime = {"id": "orb-test", "title": "Different Local Title", "episodes": [{"seasonNumber": 1}]}
+        al_cache = {
+            "localAniListIdMap": {"orb-test": 151514},
+            "allEntries": [
+                {"anilistId": 151514, "title": "Chi. Chikyuu no Undou ni Tsuite", "episodes": 25},
+            ],
+        }
+        expected_map, _ = server.MediaLibraryService._lookup_cached_expected_and_sequels(anime, {}, al_cache)
+        self.assertEqual(expected_map.get(1), 25)
+
+    def test_peer_ip_fail_closed_ntfs_ads_and_rss_utf16(self):
+        """Fail-closed peer IP check, NTFS ADS rejection, Windows reserved sanitize_filename, and RSS UTF-16 rejection."""
+        class _BrokenSock:
+            def getpeername(self):
+                raise OSError("socket disconnected")
+
+        class _LoopbackSock:
+            def getpeername(self):
+                return ("127.0.0.1", 8080)
+
+        class _FakeResp:
+            def __init__(self, sock):
+                self.sock = sock
+                self.closed = False
+            def close(self):
+                self.closed = True
+
+        r_err = _FakeResp(_BrokenSock())
+        with self.assertRaises(b_sec.SecurityValidationError):
+            b_sec._check_connected_peer_ip(r_err, "test")
+        self.assertTrue(r_err.closed)
+
+        r_lb = _FakeResp(_LoopbackSock())
+        with self.assertRaises(b_sec.SecurityValidationError):
+            b_sec._check_connected_peer_ip(r_lb, "test")
+        self.assertTrue(r_lb.closed)
+
+        with self.assertRaises(PermissionError):
+            b_sec.resolve_safe_subpath(self.tmp_dir.name, "show/ep01.mp4:ads")
+        self.assertEqual(b_sec.sanitize_filename("CON.png"), "")
+
+        utf16_payload = "<!DOCTYPE x><rss></rss>".encode("utf-16")
+        with self.assertRaises(ValueError):
+            b_int.AnimeNewsService._parse_rss_feed("test", utf16_payload)
 
 
 if __name__ == "__main__":
