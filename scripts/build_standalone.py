@@ -31,6 +31,10 @@ def resolve_safe_subpath(project_root: str, rel_path: str) -> str:
     return abs_path
 
 
+def _normalize_lf(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def _escape_attr_value(value: str) -> str:
     return (
         value.replace("&", "&amp;")
@@ -77,7 +81,7 @@ class _StandaloneHTMLRewriter(HTMLParser):
     def _read_asset(self, rel_path: str) -> str:
         abs_path = resolve_safe_subpath(self.project_root, rel_path)
         with open(abs_path, "r", encoding="utf-8", newline="") as fh:
-            return fh.read().rstrip("\r\n")
+            return _normalize_lf(fh.read()).rstrip("\n")
 
     def _consume_dropped_line_newline(self, data: str) -> str:
         if not self._just_dropped_link:
@@ -198,12 +202,12 @@ class _StandaloneHTMLRewriter(HTMLParser):
 def build_standalone_html(project_root: str = PROJECT_ROOT) -> str:
     index_path = os.path.join(project_root, "index.html")
     with open(index_path, "r", encoding="utf-8", newline="") as f:
-        html_src = f.read()
+        html_src = _normalize_lf(f.read())
 
     rewriter = _StandaloneHTMLRewriter(project_root)
     rewriter.feed(html_src)
     rewriter.close()
-    return rewriter.get_output()
+    return _normalize_lf(rewriter.get_output())
 
 
 def verify_standalone_parity(project_root: str = PROJECT_ROOT) -> Tuple[bool, str, str]:
@@ -213,7 +217,8 @@ def verify_standalone_parity(project_root: str = PROJECT_ROOT) -> Tuple[bool, st
     if not os.path.isfile(out_path):
         return False, expected_hash, ""
     with open(out_path, "r", encoding="utf-8", newline="") as f:
-        actual_hash = hashlib.sha256(f.read().encode("utf-8")).hexdigest()
+        actual_text = _normalize_lf(f.read())
+    actual_hash = hashlib.sha256(actual_text.encode("utf-8")).hexdigest()
     return actual_hash == expected_hash, expected_hash, actual_hash
 
 
@@ -237,7 +242,7 @@ def main() -> None:
 
     bundled = build_standalone_html(PROJECT_ROOT)
     expected_hash = hashlib.sha256(bundled.encode("utf-8")).hexdigest()
-    with open(out_path, "w", encoding="utf-8", newline="") as f:
+    with open(out_path, "w", encoding="utf-8", newline="\n") as f:
         f.write(bundled)
     print(f"[OK] Built {STANDALONE_FILENAME} ({len(bundled.splitlines())} lines, SHA-256: {expected_hash[:12]}...)")
 
