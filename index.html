@@ -138,15 +138,15 @@
 
   <!-- TOP HEADER / NAVBAR -->
   <header class="relative sm:sticky sm:top-0 z-40 ash-header">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 lg:py-0 lg:h-16 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 lg:gap-2.5">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-1.5 lg:py-0 lg:h-16 flex flex-wrap lg:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 lg:gap-2.5">
       
       <!-- Brand Logo -->
-      <div id="alcheireBrandWrap" role="button" tabindex="0" aria-label="Alcheire Ana Sayfa" class="order-1 flex items-center gap-2 sm:gap-2.5 cursor-pointer select-none shrink-0 min-h-[42px]" onclick="handleAlcheireBrandClick(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleAlcheireBrandClick(event);}">
+      <div id="alcheireBrandWrap" role="button" tabindex="0" aria-label="Alcheire Ana Sayfa" class="order-1 flex items-center gap-1.5 sm:gap-2.5 cursor-pointer select-none shrink-0 min-h-[36px] sm:min-h-[42px]" onclick="handleAlcheireBrandClick(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleAlcheireBrandClick(event);}">
         <span id="alcheireLogoStage" class="alcheire-logo-stage">
-          <img id="alcheireBrandLogoImg" src="/assets/logo/alcheire_normal.png?v=20261124v2" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='assets/logo/alcheire_normal.png';}" alt="Alcheire" draggable="false" class="w-10 h-10 sm:w-[42px] sm:h-[42px] object-contain shrink-0 select-none alcheire-logo-img">
+          <img id="alcheireBrandLogoImg" src="/assets/logo/alcheire_normal.png?v=20261124v2" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='assets/logo/alcheire_normal.png';}" alt="Alcheire" draggable="false" class="w-8 h-8 sm:w-[42px] sm:h-[42px] object-contain shrink-0 select-none alcheire-logo-img">
           <span class="alcheire-sparks" aria-hidden="true"><i></i><i></i><i></i></span>
         </span>
-        <img id="alcheireBrandWordmarkImg" src="/assets/logo/alcheire_wordmark_normal.png?v=20261124v2" onerror="if(!this.dataset.fb && !String(this.src||'').startsWith('blob:')){this.dataset.fb='1';var c=document.documentElement.getAttribute('data-site-theme')==='crimson-alchemy';this.src=c?'assets/logo/alcheire_wordmark_crimson.png':'assets/logo/alcheire_wordmark_normal.png';}" alt="" aria-hidden="true" draggable="false" class="h-[30px] sm:h-[41px] w-auto object-contain self-center shrink-0 select-none alcheire-wordmark-img">
+        <img id="alcheireBrandWordmarkImg" src="/assets/logo/alcheire_wordmark_normal.png?v=20261124v2" onerror="if(!this.dataset.fb && !String(this.src||'').startsWith('blob:')){this.dataset.fb='1';var c=document.documentElement.getAttribute('data-site-theme')==='crimson-alchemy';this.src=c?'assets/logo/alcheire_wordmark_crimson.png':'assets/logo/alcheire_wordmark_normal.png';}" alt="" aria-hidden="true" draggable="false" class="h-[24px] sm:h-[41px] w-auto object-contain self-center shrink-0 select-none alcheire-wordmark-img">
         <span id="alcheireBrandWordmark" class="sr-only">ALCHEIRE</span>
       </div>
       <script>
@@ -168,46 +168,55 @@
         })();
       </script>
 
-      <!-- Mobile Quick Actions (Shown top-right on < md; main navigation sits in bottom bar on mobile) -->
-      <div class="order-2 flex md:hidden items-center gap-1.5 shrink-0">
-        <button id="mobileHeaderAiBtn" type="button" onclick="toggleAlcheireAiDrawer()" class="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-200 hover:text-white bg-white/[0.07] hover:bg-white/[0.12] transition flex items-center gap-1 whitespace-nowrap" title="Alcheire AI Asistan">
+      <!-- Mobile Quick Actions (Compact single-row right strip; secondary tools & language inside overflow menu) -->
+      <div class="order-2 flex md:hidden items-center gap-1 shrink-0 relative">
+        <button id="mobileHeaderAiBtn" type="button" onclick="toggleAlcheireAiDrawer()" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-200 hover:text-white bg-white/[0.07] hover:bg-white/[0.12] transition flex items-center gap-1 whitespace-nowrap" title="Alcheire AI Asistan" data-i18n-title="nav.ai_title">
           <svg class="w-3.5 h-3.5 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path></svg>
-          <span>AI</span>
+          <span data-i18n="nav.ai">AI</span>
         </button>
-        <button id="mobileAppFullscreenBtn" onclick="toggleAppFullscreen()" aria-label="Fullscreen App Mode" class="min-h-[36px] min-w-[36px] px-2 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:text-white hover:bg-zinc-800/60 transition flex items-center justify-center" title="Tam Ekran Uygulama Modu (Adres Çubuğunu Gizle)">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="15 3 21 3 21 9"></polyline>
-            <polyline points="9 21 3 21 3 15"></polyline>
-            <line x1="21" y1="3" x2="14" y2="10"></line>
-            <line x1="3" y1="21" x2="10" y2="14"></line>
-          </svg>
-        </button>
-        <button onclick="openMobileQrModal()" aria-label="Open on phone or tablet" data-i18n-aria-label="nav.mobile_title" class="min-h-[36px] min-w-[36px] px-2 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:text-white hover:bg-zinc-800/60 transition flex items-center justify-center" title="Aynı Wi-Fi Ağındaki Telefon / Tabletten Aç">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
-            <line x1="12" y1="18" x2="12.01" y2="18"></line>
-          </svg>
-        </button>
-        <button onclick="openSettingsModal()" class="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium ash-btn-secondary flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="openSettingsModal()" aria-label="Ayarlar" data-i18n-aria-label="nav.settings" class="min-h-[34px] px-2 py-1 rounded-lg text-xs font-medium ash-btn-secondary flex items-center gap-1 whitespace-nowrap">
           <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
           <span data-i18n="nav.settings">Ayarlar</span>
         </button>
+        <div id="mobileHeaderMoreWrap" class="relative">
+          <button id="mobileHeaderMoreBtn" type="button" onclick="toggleMobileHeaderOverflowMenu(event)" aria-expanded="false" aria-controls="mobileHeaderOverflowMenu" aria-label="More options" data-i18n-aria-label="nav.more_menu" class="min-h-[34px] min-w-[34px] px-2 py-1 rounded-lg text-xs font-bold text-zinc-200 hover:text-white ash-btn-secondary flex items-center justify-center" title="Diğer Seçenekler" data-i18n-title="nav.more_menu">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
+          </button>
+          <div id="mobileHeaderOverflowMenu" onclick="event.stopPropagation()" class="hidden ash-overflow-menu absolute right-0 top-full mt-2 w-56 rounded-xl p-1.5 z-50 space-y-1 text-left">
+            <button id="mobileAppFullscreenBtn" type="button" onclick="closeMobileHeaderOverflowMenu(); toggleAppFullscreen()" class="w-full min-h-[34px] px-2.5 py-1.5 rounded-lg hover:bg-white/[0.07] text-xs font-medium text-zinc-200 flex items-center gap-2 transition text-left">
+              <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+              <span data-i18n="nav.fullscreen_app">Tam Ekran Modu</span>
+            </button>
+            <button type="button" onclick="closeMobileHeaderOverflowMenu(); openMobileQrModal()" class="w-full min-h-[34px] px-2.5 py-1.5 rounded-lg hover:bg-white/[0.07] text-xs font-medium text-zinc-200 flex items-center gap-2 transition text-left">
+              <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
+              <span data-i18n="nav.mobile_lan_qr">Mobil / LAN QR</span>
+            </button>
+            <div class="pt-1.5 mt-1 border-t border-white/[0.08] px-1.5 pb-1 space-y-1">
+              <div class="text-[10px] font-medium text-zinc-400" data-i18n="nav.language_label">Dil / Language</div>
+              <div id="mobileHeaderLangSwitcher" class="grid grid-cols-3 rounded-lg bg-white/[0.05] border border-white/[0.08] p-0.5 gap-0.5" role="group" aria-label="Language">
+                <button type="button" data-lang-choice="tr" onclick="if(typeof setLanguage==='function') setLanguage('tr'); closeMobileHeaderOverflowMenu();" class="min-h-[28px] px-2 py-1 rounded text-[11px] font-mono transition text-zinc-300 hover:text-white">TR</button>
+                <button type="button" data-lang-choice="en" onclick="if(typeof setLanguage==='function') setLanguage('en'); closeMobileHeaderOverflowMenu();" class="min-h-[28px] px-2 py-1 rounded text-[11px] font-mono transition text-zinc-300 hover:text-white">EN</button>
+                <button type="button" data-lang-choice="de" onclick="if(typeof setLanguage==='function') setLanguage('de'); closeMobileHeaderOverflowMenu();" class="min-h-[28px] px-2 py-1 rounded text-[11px] font-mono transition text-zinc-300 hover:text-white">DE</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Live Search Bar + Ctrl+K Trigger -->
       <div class="order-3 basis-full lg:basis-auto lg:order-2 lg:flex-1 min-w-0 lg:min-w-[175px] max-w-full lg:max-w-[260px] xl:max-w-sm relative flex items-center gap-1.5">
         <div class="relative flex-1 min-w-0">
           <input type="text" id="searchInput" placeholder="Anime ara..." title="İsim, tür veya stüdyoya göre ara" data-i18n-placeholder="nav.search_placeholder" data-i18n-title="nav.search_title"
-            class="w-full min-h-[36px] bg-white/[0.06] text-xs text-zinc-100 placeholder-zinc-500 rounded-full pl-9 pr-14 py-2 border border-transparent focus:outline-none focus:border-white/20 focus:bg-white/[0.09] transition-colors"
+            class="w-full min-h-[34px] sm:min-h-[36px] bg-white/[0.06] text-xs text-zinc-100 placeholder-zinc-500 rounded-full pl-9 pr-3 sm:pr-14 py-1.5 sm:py-2 border border-transparent focus:outline-none focus:border-white/20 focus:bg-white/[0.09] transition-colors"
             oninput="handleSearch(this.value)">
           <svg class="w-3.5 h-3.5 absolute left-3 top-2.5 text-zinc-400 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <button type="button" id="headerCmdKBtn" onclick="if(typeof openCommandPalette==='function') openCommandPalette('all')" title="Global Komut Paleti & Altyazı Replik Arama (Ctrl+K)" data-i18n-title="nav.cmdk_title" class="absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md bg-white/[0.07] hover:bg-white/[0.14] border border-white/[0.1] text-[10px] font-mono text-zinc-300 hover:text-white transition">Ctrl+K</button>
+          <button type="button" id="headerCmdKBtn" onclick="if(typeof openCommandPalette==='function') openCommandPalette('all')" title="Global Komut Paleti & Altyazı Replik Arama (Ctrl+K)" data-i18n-title="nav.cmdk_title" class="hidden sm:inline-flex items-center absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md bg-white/[0.07] hover:bg-white/[0.14] border border-white/[0.1] text-[10px] font-mono text-zinc-300 hover:text-white transition">Ctrl+K</button>
         </div>
       </div>
 
@@ -477,53 +486,52 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <button id="favFilterBtn" onclick="toggleFavoriteFilter()" class="min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1 whitespace-nowrap" title="Sadece Favori Animeleri Göster">
+            <button id="favFilterBtn" onclick="toggleFavoriteFilter()" class="ash-toolbar-btn min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 whitespace-nowrap" title="Sadece Favori Animeleri Göster">
               <span id="favFilterIcon">♡</span>
               <span data-i18n="catalog.favorites">Favoriler</span>
             </button>
-            <button onclick="openStatsCollectionsModal()" class="min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1.5 whitespace-nowrap" title="İzleme İstatistikleri ve Özel Koleksiyonlar">
+            <button onclick="openStatsCollectionsModal()" class="ash-toolbar-btn min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap" title="İzleme İstatistikleri ve Özel Koleksiyonlar">
               <span><svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="20" x2="20" y2="20"></line><rect x="5" y="12" width="3" height="8" rx="1"></rect><rect x="10.5" y="7" width="3" height="13" rx="1"></rect><rect x="16" y="4" width="3" height="16" rx="1"></rect></svg></span>
               <span data-i18n="catalog.stats">İstatistik</span>
             </button>
-            <button onclick="openRecommendationsModal()" class="min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1.5 whitespace-nowrap" title="Kütüphaneden Rastgele Seç veya Öneri Al">
+            <button onclick="openRecommendationsModal()" class="ash-toolbar-btn min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap" title="Kütüphaneden Rastgele Seç veya Öneri Al">
               <span><svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1" fill="currentColor"></circle><circle cx="15.5" cy="8.5" r="1" fill="currentColor"></circle><circle cx="12" cy="12" r="1" fill="currentColor"></circle><circle cx="8.5" cy="15.5" r="1" fill="currentColor"></circle><circle cx="15.5" cy="15.5" r="1" fill="currentColor"></circle></svg></span>
               <span data-i18n="catalog.recommend">Ne İzlesem?</span>
-            </button>
-            <button onclick="scrollToCompletedShelf()" class="min-h-[32px] text-xs text-zinc-400 hover:text-accent transition flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-white/[0.06] whitespace-nowrap">
-              <span data-i18n="catalog.completed">Tamamlananlar</span>
-              <span id="quickCompletedCount" class="text-accent">(0)</span>
             </button>
           </div>
         </div>
 
         <!-- Single-Row Sleek Underline Status Tabs + Compact Selects -->
         <div class="ash-cinema-tabs flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 min-w-0">
-          <div class="flex flex-nowrap items-center gap-4 overflow-x-auto scrollbar-none min-w-0">
-            <div class="flex flex-nowrap items-center gap-5 shrink-0 min-w-0" id="statusFilterBar">
-              <button id="statusTabAll" onclick="setStatusFilter('all', this)" class="status-tab min-h-[34px] py-1.5 text-xs font-bold bg-accent text-white transition flex items-center gap-1.5 whitespace-nowrap" data-status="all">
-                <span data-i18n="catalog.tab_all">Tümü</span>
-                <span id="badgeCountAll" class="text-[10px] px-1.5 py-0.5 bg-white/10 rounded font-medium">0</span>
-              </button>
-              <button id="statusTabActive" onclick="setStatusFilter('active', this)" class="status-tab min-h-[34px] py-1.5 text-xs font-medium text-zinc-400 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap" data-status="active">
-                <span data-i18n="catalog.tab_active">İzleniyor</span>
-                <span id="badgeCountActive" class="text-[10px] px-1.5 py-0.5 bg-white/5 text-zinc-400 rounded font-medium">0</span>
-              </button>
-              <button id="statusTabCompleted" onclick="setStatusFilter('completed', this)" class="status-tab min-h-[34px] py-1.5 text-xs font-medium text-zinc-400 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap" data-status="completed">
-                <span data-i18n="catalog.tab_completed">Tamamlananlar</span>
-                <span id="badgeCountCompleted" class="text-[10px] px-1.5 py-0.5 bg-white/5 text-zinc-400 rounded font-medium">0</span>
+          <div class="relative flex-1 min-w-0">
+            <div class="flex flex-nowrap items-center gap-4 overflow-x-auto pr-8 sm:pr-0 scrollbar-none min-w-0">
+              <div class="flex flex-nowrap items-center gap-5 shrink-0 min-w-0" id="statusFilterBar">
+                <button id="statusTabAll" onclick="setStatusFilter('all', this)" class="status-tab min-h-[34px] py-1.5 text-xs font-bold bg-accent text-white transition flex items-center gap-1.5 whitespace-nowrap" data-status="all">
+                  <span data-i18n="catalog.tab_all">Tümü</span>
+                  <span id="badgeCountAll" class="text-[10px] px-1.5 py-0.5 bg-white/10 rounded font-medium">0</span>
+                </button>
+                <button id="statusTabActive" onclick="setStatusFilter('active', this)" class="status-tab min-h-[34px] py-1.5 text-xs font-medium text-zinc-400 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap" data-status="active">
+                  <span data-i18n="catalog.tab_active">Devam Edenler</span>
+                  <span id="badgeCountActive" class="text-[10px] px-1.5 py-0.5 bg-white/5 text-zinc-400 rounded font-medium">0</span>
+                </button>
+                <button id="statusTabCompleted" onclick="setStatusFilter('completed', this)" class="status-tab min-h-[34px] py-1.5 text-xs font-medium text-zinc-400 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap" data-status="completed">
+                  <span data-i18n="catalog.tab_completed">Tamamlananlar</span>
+                  <span id="badgeCountCompleted" class="text-[10px] px-1.5 py-0.5 bg-white/5 text-zinc-400 rounded font-medium">0</span>
+                </button>
+              </div>
+              <button id="watchlistTabBtn" type="button" onclick="setStatusFilter('watchlist', this)" class="status-tab min-h-[34px] py-1.5 text-xs font-medium text-zinc-400 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap" data-status="watchlist" title="Henüz indirilmemiş animeler için İzlenecekler Listesi">
+                <span data-i18n="catalog.tab_watchlist">İzlenecekler</span>
+                <span id="badgeCountWatchlist" class="text-[10px] px-1.5 py-0.5 bg-white/5 text-zinc-400 rounded font-medium">0</span>
               </button>
             </div>
-            <button id="watchlistTabBtn" type="button" onclick="setStatusFilter('watchlist', this)" class="status-tab min-h-[34px] py-1.5 text-xs font-medium text-zinc-400 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap" data-status="watchlist" title="Henüz indirilmemiş animeler için İzlenecekler Listesi">
-              <span data-i18n="catalog.tab_watchlist">İzlenecekler</span>
-              <span id="badgeCountWatchlist" class="text-[10px] px-1.5 py-0.5 bg-white/5 text-zinc-400 rounded font-medium">0</span>
-            </button>
+            <div class="pointer-events-none sm:hidden absolute right-0 top-0 bottom-0 w-8 ash-tabs-edge-fade" aria-hidden="true"></div>
           </div>
           <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0 min-w-0">
             <select id="collectionFilterSelect" onchange="setCollectionFilter(this.value)" class="min-h-[32px] w-full sm:w-auto max-w-full min-w-0 bg-white/[0.04] text-zinc-300 border border-transparent hover:border-white/10 rounded-lg px-2.5 py-1 text-xs outline-none focus:border-white/20 cursor-pointer" title="Koleksiyona Göre Filtrele">
-              <option value="all" class="bg-[#11131a]" data-i18n="catalog.collection_all">Tüm Koleksiyonlar</option>
+              <option value="all" class="bg-[#11131a]" data-i18n="catalog.collection_all">Koleksiyon: Tümü</option>
             </select>
             <select id="catalogSortSelect" onchange="setCatalogSort(this.value)" class="min-h-[32px] w-full sm:w-auto max-w-full min-w-0 bg-white/[0.04] text-zinc-300 border border-transparent hover:border-white/10 rounded-lg px-2.5 py-1 text-xs outline-none focus:border-white/20 cursor-pointer" title="Sıralama Ölçütü">
-              <option value="default" class="bg-[#11131a]" data-i18n="catalog.sort_default">Sırala: Varsayılan</option>
+              <option value="default" class="bg-[#11131a]" data-i18n="catalog.sort_default">Sıra: Varsayılan</option>
               <option value="last_watched" class="bg-[#11131a]" data-i18n="catalog.sort_last_watched">Son İzlenen</option>
               <option value="personal_rating" class="bg-[#11131a]" data-i18n="catalog.sort_personal_rating">Kişisel Puanım</option>
               <option value="rating" class="bg-[#11131a]" data-i18n="catalog.sort_rating">Genel Puan</option>
@@ -980,7 +988,7 @@
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                  <button id="sleepWarningExtendBtn" type="button" onclick="extendSleepTimer(15)" class="min-h-[30px] px-2.5 py-1 rounded-lg ash-btn-secondary text-[11px] font-semibold whitespace-nowrap">+15 dk</button>
+                  <button id="sleepWarningExtendBtn" type="button" onclick="extendSleepTimer(15)" class="min-h-[30px] px-2.5 py-1 rounded-lg ash-btn-secondary text-[11px] font-semibold whitespace-nowrap" data-i18n="player.sleep_extend_15">+15 dk</button>
                   <button id="sleepWarningCancelBtn" type="button" onclick="cancelSleepTimer(true)" class="min-h-[30px] px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-700/70 text-rose-100 text-[11px] font-bold whitespace-nowrap transition">İptal Et</button>
                 </div>
               </div>
@@ -988,7 +996,7 @@
 
             <!-- Center Play/Pause Overlay (Tap background toggles controls; tap button toggles play/pause) -->
             <div id="centerPlayOverlay" onclick="handleVideoSurfaceTap(event)" class="absolute inset-0 z-10 flex items-center justify-center rounded-2xl cursor-pointer transition-colors duration-200">
-              <button type="button" id="centerPlayIcon" onclick="handleCenterPlayButtonClick(event)" aria-label="Oynat / Duraklat" class="w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-zinc-900/90 text-white border border-zinc-700 hover:scale-105 transition flex items-center justify-center shadow-lg backdrop-blur-sm pointer-events-auto cursor-pointer">
+              <button type="button" id="centerPlayIcon" onclick="handleCenterPlayButtonClick(event)" aria-label="Oynat / Duraklat" class="alcheire-keep-round w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-zinc-900/90 text-white border border-zinc-700 hover:scale-105 transition flex items-center justify-center shadow-lg backdrop-blur-sm pointer-events-auto cursor-pointer">
                 <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <polygon points="6 4 20 12 6 20 6 4"></polygon>
                 </svg>
@@ -997,7 +1005,7 @@
 
             <!-- Auto-Advance 3-Second Countdown Overlay -->
             <div id="autoAdvanceOverlay" class="hidden absolute inset-0 z-30 rounded-2xl bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center space-y-4">
-              <div class="w-12 h-12 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-accent">
+              <div class="alcheire-keep-round w-12 h-12 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-accent">
                 <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polygon points="5 4 15 12 5 20 5 4"></polygon>
                   <line x1="19" y1="5" x2="19" y2="19"></line>
@@ -1008,7 +1016,7 @@
                 <p class="text-xs text-zinc-400" id="autoAdvanceTimer">3 saniye içinde başlayacak...</p>
               </div>
               <div class="flex items-center gap-3">
-                <button onclick="executeAutoAdvanceNow()" class="min-h-[36px] px-4 py-2 rounded-lg ash-btn-primary text-xs font-semibold">
+                <button onclick="executeAutoAdvanceNow()" class="min-h-[36px] px-4 py-2 rounded-lg ash-btn-primary text-xs font-semibold" data-i18n="player.play_now">
                   Hemen Oynat
                 </button>
                 <button onclick="cancelAutoAdvance()" class="min-h-[36px] px-4 py-2 rounded-lg ash-btn-secondary text-xs font-medium">
@@ -1084,9 +1092,9 @@
                 </div>
               </div>
 
-              <!-- Controls Buttons Rows (Single sleek row on >=560px player width; balanced 2-row on narrow portrait mobile) -->
-              <div id="playerControlsRow" class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 sm:gap-y-1 text-xs text-zinc-200">
-                <div id="playerControlsLeftGroup" class="flex items-center justify-between gap-1 sm:gap-1 w-full shrink-0">
+              <!-- Controls Buttons Row (Strictly single-row on both mobile and desktop with automatic overflow menu) -->
+              <div id="playerControlsRow" role="toolbar" aria-label="Player controls" class="flex flex-nowrap items-center justify-between gap-x-1.5 sm:gap-x-2 text-xs text-zinc-200 min-w-0">
+                <div id="playerControlsLeftGroup" class="flex items-center gap-0.5 sm:gap-1 shrink-0 min-w-0">
                   <div class="flex items-center gap-0.5 sm:gap-1 shrink-0">
                     <!-- Previous Episode Button -->
                     <button id="prevEpBtn" onclick="playAdjacentEpisode(-1)" aria-label="Previous Episode" data-i18n-aria-label="settings.kb_prev_ep" class="min-h-[32px] sm:min-h-[34px] min-w-[30px] shrink-0 inline-flex items-center justify-center text-zinc-200 hover:text-white font-mono text-[11px] px-1 sm:px-1.5 rounded hover:bg-zinc-800/80 transition whitespace-nowrap" title="Önceki Bölüm (P veya B Tuşu)">
@@ -1136,7 +1144,7 @@
                   <span id="timeDisplay" class="font-mono text-[10px] sm:text-[11px] text-zinc-300 whitespace-nowrap shrink-0 ml-1">00:00 / 00:00</span>
                 </div>
 
-                <div id="playerControlsRightGroup" class="flex items-center justify-between gap-1 sm:gap-1.5 w-full min-w-0">
+                <div id="playerControlsRightGroup" class="flex items-center justify-end gap-0.5 sm:gap-1 shrink-0 min-w-0">
                   <!-- Skip Opening Button (Moved to Settings by default; re-enableable in Ayarlar -> Çubuk) -->
                   <button id="skipOpeningBtn" onclick="skipOpening()" class="ash-bar-item-hidden min-h-[30px] sm:min-h-[32px] inline-flex items-center gap-1 hover:text-white font-mono text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 sm:py-1 rounded bg-zinc-800/80 border border-zinc-700 hover:border-accent text-accent transition whitespace-nowrap shrink-0" title="Opening / İntro Atla (+85sn) [S veya O Tuşu]">
                     <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1320,10 +1328,10 @@
                             <span id="sleepTimerStatusLabel" class="text-[10px] font-mono text-zinc-400">Kapalı</span>
                           </div>
                           <div class="grid grid-cols-4 gap-1">
-                            <button type="button" data-sleep-min="15" onclick="setSleepTimerMinutes(15)" class="sleep-preset-btn min-h-[28px] py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[10px] font-mono text-zinc-200 transition">15 dk</button>
-                            <button type="button" data-sleep-min="30" onclick="setSleepTimerMinutes(30)" class="sleep-preset-btn min-h-[28px] py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[10px] font-mono text-zinc-200 transition">30 dk</button>
-                            <button type="button" data-sleep-min="45" onclick="setSleepTimerMinutes(45)" class="sleep-preset-btn min-h-[28px] py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[10px] font-mono text-zinc-200 transition">45 dk</button>
-                            <button type="button" data-sleep-min="60" onclick="setSleepTimerMinutes(60)" class="sleep-preset-btn min-h-[28px] py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[10px] font-mono text-zinc-200 transition">60 dk</button>
+                            <button type="button" data-sleep-min="15" onclick="setSleepTimerMinutes(15)" class="sleep-preset-btn min-h-[28px] py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[10px] font-mono text-zinc-200 transition" data-i18n="player.sleep_15m">15 dk</button>
+                            <button type="button" data-sleep-min="30" onclick="setSleepTimerMinutes(30)" class="sleep-preset-btn min-h-[28px] py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[10px] font-mono text-zinc-200 transition" data-i18n="player.sleep_30m">30 dk</button>
+                            <button type="button" data-sleep-min="45" onclick="setSleepTimerMinutes(45)" class="sleep-preset-btn min-h-[28px] py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[10px] font-mono text-zinc-200 transition" data-i18n="player.sleep_45m">45 dk</button>
+                            <button type="button" data-sleep-min="60" onclick="setSleepTimerMinutes(60)" class="sleep-preset-btn min-h-[28px] py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[10px] font-mono text-zinc-200 transition" data-i18n="player.sleep_60m">60 dk</button>
                           </div>
                           <div class="flex items-center gap-1.5">
                             <button id="sleepEndOfEpBtn" type="button" onclick="setSleepTimerEndOfEpisode()" class="flex-1 min-h-[30px] px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[11px] font-medium text-zinc-200 transition">
@@ -1761,6 +1769,20 @@
                       </svg>
                     </button>
 
+                    <!-- Automatic Overflow Menu Button (Mobile secondary controls & Desktop overflow when all bar buttons are enabled) -->
+                    <div id="playerBarOverflowWrap" class="ash-bar-item-hidden static sm:relative flex items-center shrink-0">
+                      <button id="playerBarOverflowBtn" type="button" onclick="togglePlayerBarOverflowPopover(event)" aria-expanded="false" aria-controls="playerBarOverflowPopover" aria-label="More player controls" data-i18n-aria-label="player.more_controls" class="min-h-[32px] min-w-[26px] sm:min-h-[34px] sm:min-w-[32px] shrink-0 inline-flex items-center justify-center text-zinc-200 hover:text-white transition rounded hover:bg-zinc-800/80" title="Diğer Oynatıcı Kontrolleri" data-i18n-title="player.more_controls">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
+                      </button>
+                      <div id="playerBarOverflowPopover" onclick="event.stopPropagation()" class="hidden fixed inset-x-3 bottom-[4.5rem] sm:absolute sm:inset-x-auto sm:left-auto sm:right-0 sm:bottom-full sm:mb-2 w-auto sm:w-64 max-w-none sm:max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-6.5rem)] sm:max-h-[70vh] overflow-y-auto rounded-xl bg-[#12141A]/95 border border-zinc-700/80 p-2 shadow-2xl backdrop-blur-md z-[70] space-y-1 text-left">
+                        <div class="flex items-center justify-between border-b border-zinc-800 pb-1 px-1 mb-1">
+                          <span class="text-[11px] font-bold text-white" data-i18n="player.more_controls">Diğer Kontroller</span>
+                          <button type="button" onclick="closePlayerBarOverflowPopover()" aria-label="Kapat" data-i18n-aria-label="cmd.close" class="min-h-[26px] min-w-[26px] inline-flex items-center justify-center text-zinc-400 hover:text-white text-xs rounded hover:bg-zinc-800">✕</button>
+                        </div>
+                        <div id="playerBarOverflowList" class="space-y-0.5"></div>
+                      </div>
+                    </div>
+
                     <!-- Fullscreen Button (Inline SVG so Android never shows missing glyph box) -->
                     <button onclick="toggleFullscreen()" aria-label="Fullscreen" data-i18n-aria-label="settings.kb_fullscreen" class="min-h-[32px] min-w-[26px] sm:min-h-[34px] sm:min-w-[32px] shrink-0 inline-flex items-center justify-center hover:text-white transition rounded hover:bg-zinc-800/80" id="fullscreenBtn" title="Tam Ekran (F)">
                       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1968,8 +1990,8 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <span class="font-bold text-zinc-200 flex items-center gap-1.5"><svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 3V7a2 2 0 0 1 2-2z"></path><line x1="8" y1="10" x2="16" y2="10"></line><line x1="8" y1="14" x2="13" y2="14"></line></svg> Anime Asistanı <span id="watchAiSpoilerHint" class="text-[10px] font-normal text-zinc-500">(Bulunduğunuz bölüme göre spoylersız)</span></span>
                       <div class="flex flex-wrap items-center gap-1.5">
-                        <button onclick="askQuickAiChat('İzleme sırası ve OVA/film bağlantıları nelerdir?')" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] text-zinc-300">İzleme sırası?</button>
-                        <button onclick="askQuickAiChat('Filler bölümler var mı, hangileri atlanabilir?')" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] text-zinc-300">Filler rehberi?</button>
+                        <button onclick="askQuickAiChat(t('ai.quick_watch_order_prompt'))" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] text-zinc-300" data-i18n="ai.quick_watch_order_lbl">İzleme sırası?</button>
+                        <button onclick="askQuickAiChat(t('ai.quick_filler_prompt'))" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] text-zinc-300" data-i18n="ai.quick_filler_lbl">Filler rehberi?</button>
                         <button onclick="toggleAiAnimeChatPanel(false)" aria-label="Close" data-i18n-aria-label="cmd.close" class="text-zinc-500 hover:text-white px-1">✕</button>
                       </div>
                     </div>
@@ -2000,7 +2022,7 @@
                   <div id="watchRelationsRow" class="flex flex-wrap items-center gap-2"></div>
                   <div id="watchCharactersWrap" class="hidden space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                      <div class="text-xs font-semibold text-zinc-300">Karakterler &amp; Seslendirme (Seiyuu)</div>
+                      <div class="text-xs font-semibold text-zinc-300" data-i18n="watch.characters_title">Karakterler &amp; Seslendirme (Seiyuu)</div>
                       <div class="flex items-center gap-1 shrink-0">
                         <button type="button" onclick="scrollWatchCharacters(-320)" aria-label="Karakterleri sola kaydır" class="w-7 h-7 rounded-lg ash-btn-secondary text-xs font-bold flex items-center justify-center">‹</button>
                         <button type="button" onclick="scrollWatchCharacters(320)" aria-label="Karakterleri sağa kaydır" class="w-7 h-7 rounded-lg ash-btn-secondary text-xs font-bold flex items-center justify-center">›</button>
@@ -2183,10 +2205,6 @@
           </h2>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button id="settingsLayoutModeToggleBtn" type="button" onclick="toggleGlobalSettingsLayoutMode()" title="Ayarlar görünüm modunu değiştir (Hibrit / Katmanlı)" class="min-h-[30px] px-2 sm:px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-[11px] font-medium text-zinc-200 flex items-center gap-1.5 transition whitespace-nowrap">
-            <span id="settingsLayoutModeIcon"><svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 3 3 8 12 13 21 8 12 3"></polygon><polyline points="3 13 12 18 21 13"></polyline><polyline points="3 17 12 22 21 17"></polyline></svg></span>
-            <span id="settingsLayoutModeLabel">Görünüm: Hibrit</span>
-          </button>
           <button type="button" onclick="closeSettingsModal()" aria-label="Ayarları kapat" data-i18n-aria-label="settings.close" class="w-8 h-8 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center transition">
             ✕
           </button>
@@ -2735,29 +2753,47 @@
                   </div>
                 </div>
               </div>
-              <!-- SECRET UNLOCKED THEME: KIZIL SİMYA (Hidden until 5s logo transformation is triggered) -->
-              <div id="crimsonAlchemyThemeSection" class="hidden ash-bar-item-hidden space-y-2.5 p-3.5 rounded-xl border border-red-900/50 bg-zinc-950/70">
-                <div class="flex items-center justify-between gap-2">
-                  <label class="block text-xs font-bold text-white"><svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c2.5 3 5 5.6 5 9.5a5 5 0 0 1-10 0c0-2.4 1.2-4.6 2.6-6.2.2 1.6 1 2.7 2.2 3.1-.5-2.2-.3-4.4.2-6.4z"></path></svg> Özel Site Teması</label>
-                  <span class="px-2 py-0.5 rounded bg-red-950/60 border border-red-700/40 text-[10px] font-medium text-red-200">Kızıl Simya Açık</span>
+              <!-- SECRET THEME: KIZIL SİMYA (Shows locked mystery hint until unlocked, then selectable theme cards) -->
+              <div id="crimsonAlchemyThemeSection" class="space-y-2.5 p-3.5 rounded-xl border border-zinc-800 bg-zinc-950/70">
+                <!-- Locked Hint Card (Visible while Crimson Alchemy is still locked) -->
+                <div id="crimsonAlchemyLockedHint" class="flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="alcheire-keep-round w-9 h-9 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-400 shrink-0">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+                    </span>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-xs font-bold text-zinc-200" data-i18n="theme.secret_locked_title">Gizli Tema</span>
+                        <span class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-zinc-400" data-i18n="theme.secret_locked_badge">Kilitli</span>
+                      </div>
+                      <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug" data-i18n="theme.secret_locked_hint">Sol üstteki Alcheire ambleminin sırrını keşfet — imleci üzerinde tutmayı veya basılı tutmayı dene.</p>
+                    </div>
+                  </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button type="button" id="siteThemeBtnNormal" data-site-theme-option="normal" onclick="setSiteTheme('normal')" class="site-theme-btn p-2.5 rounded-xl border border-zinc-800 bg-zinc-900 text-left flex items-center gap-2.5 transition cursor-pointer">
-                    <img src="/assets/logo/alcheire_normal.png" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='assets/logo/alcheire_normal.png';}" alt="Alcheire Klasik" class="w-7 h-7 object-contain shrink-0">
-                    <div class="flex-1 min-w-0">
-                      <span class="text-xs font-bold text-white block">Alcheire Klasik</span>
-                      <span class="text-[10px] text-zinc-400 block truncate">Saf monokrom platin &amp; sinematik koyu yüzey</span>
-                    </div>
-                    <span class="site-theme-check hidden ml-auto text-xs font-bold text-accent shrink-0">✓</span>
-                  </button>
-                  <button type="button" id="siteThemeBtnCrimson" data-site-theme-option="crimson-alchemy" onclick="setSiteTheme('crimson-alchemy')" class="site-theme-btn p-2.5 rounded-xl border border-zinc-800 bg-zinc-900 text-left flex items-center gap-2.5 transition cursor-pointer">
-                    <img src="/assets/logo/alcheire_crimson.png" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='assets/logo/alcheire_crimson.png';}" alt="Kızıl Simya" class="w-7 h-7 object-contain shrink-0">
-                    <div class="flex-1 min-w-0">
-                      <span class="text-xs font-bold text-white block"><svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c2.5 3 5 5.6 5 9.5a5 5 0 0 1-10 0c0-2.4 1.2-4.6 2.6-6.2.2 1.6 1 2.7 2.2 3.1-.5-2.2-.3-4.4.2-6.4z"></path></svg> Kızıl Simya</span>
-                      <span class="text-[10px] text-zinc-400 block truncate">Obsidyen, kan kızılı &amp; keskin hatlar</span>
-                    </div>
-                    <span class="site-theme-check hidden ml-auto text-xs font-bold text-accent shrink-0">✓</span>
-                  </button>
+                <!-- Unlocked Selectable Theme Cards -->
+                <div id="crimsonAlchemyUnlockedContent" class="hidden space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <label class="block text-xs font-bold text-white"><svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c2.5 3 5 5.6 5 9.5a5 5 0 0 1-10 0c0-2.4 1.2-4.6 2.6-6.2.2 1.6 1 2.7 2.2 3.1-.5-2.2-.3-4.4.2-6.4z"></path></svg> <span data-i18n="theme.special_title">Özel Site Teması</span></label>
+                    <span class="px-2 py-0.5 rounded bg-red-950/60 border border-red-700/40 text-[10px] font-medium text-red-200" data-i18n="theme.crimson_unlocked_badge">Kızıl Simya Açık</span>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button type="button" id="siteThemeBtnNormal" data-site-theme-option="normal" onclick="setSiteTheme('normal')" class="site-theme-btn p-2.5 rounded-xl border border-zinc-800 bg-zinc-900 text-left flex items-center gap-2.5 transition cursor-pointer">
+                      <img src="/assets/logo/alcheire_normal.png" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='assets/logo/alcheire_normal.png';}" alt="Alcheire Klasik" class="w-7 h-7 object-contain shrink-0">
+                      <div class="flex-1 min-w-0">
+                        <span class="text-xs font-bold text-white block">Alcheire Klasik</span>
+                        <span class="text-[10px] text-zinc-400 block truncate">Saf monokrom platin &amp; sinematik koyu yüzey</span>
+                      </div>
+                      <span class="site-theme-check hidden ml-auto text-xs font-bold text-accent shrink-0">✓</span>
+                    </button>
+                    <button type="button" id="siteThemeBtnCrimson" data-site-theme-option="crimson-alchemy" onclick="setSiteTheme('crimson-alchemy')" class="site-theme-btn p-2.5 rounded-xl border border-zinc-800 bg-zinc-900 text-left flex items-center gap-2.5 transition cursor-pointer">
+                      <img src="/assets/logo/alcheire_crimson.png" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='assets/logo/alcheire_crimson.png';}" alt="Kızıl Simya" class="w-7 h-7 object-contain shrink-0">
+                      <div class="flex-1 min-w-0">
+                        <span class="text-xs font-bold text-white block"><svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c2.5 3 5 5.6 5 9.5a5 5 0 0 1-10 0c0-2.4 1.2-4.6 2.6-6.2.2 1.6 1 2.7 2.2 3.1-.5-2.2-.3-4.4.2-6.4z"></path></svg> Kızıl Simya</span>
+                        <span class="text-[10px] text-zinc-400 block truncate">Obsidyen, kan kızılı &amp; keskin hatlar</span>
+                      </div>
+                      <span class="site-theme-check hidden ml-auto text-xs font-bold text-accent shrink-0">✓</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -2985,6 +3021,22 @@
                 </div>
                 <input id="gsetAutoStopToggle" type="checkbox" onchange="if(typeof toggleServerAutoStop==='function') toggleServerAutoStop(this.checked)" class="ash-switch cursor-pointer shrink-0">
               </label>
+
+              <!-- LAN / Wi-Fi PIN Protection Control -->
+              <div id="gsetLanPinSection" class="p-3 rounded-lg bg-zinc-950/70 border border-zinc-800 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="text-xs font-semibold text-zinc-100" data-i18n="lanPin.title">Wi-Fi / Telefon Şifresi</div>
+                  <span id="gsetLanPinStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-900 border border-zinc-700 text-zinc-400" data-i18n="lanPin.status_off">Kapalı</span>
+                </div>
+                <p class="text-[10px] text-zinc-400 leading-relaxed" data-i18n="lanPin.desc">Aynı Wi-Fi ağındaki telefondan bağlanıldığında girişte sorulacak şifre. Kapalıysa şifresiz bağlanır.</p>
+                <div id="gsetLanPinControls" class="flex flex-wrap items-center gap-2">
+                  <input id="gsetLanPinInput" type="password" autocomplete="new-password" maxlength="32" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-i18n-placeholder="lanPin.placeholder" placeholder="En az 4 karakter şifre (PIN)"
+                    class="flex-1 min-w-[160px] bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-accent">
+                  <button id="gsetLanPinSaveBtn" type="button" onclick="if(typeof saveLanPinFromSettings==='function') saveLanPinFromSettings()" class="px-3 py-1.5 rounded-lg ash-btn-primary text-[11px] font-semibold whitespace-nowrap" data-i18n="lanPin.save_btn">Kaydet</button>
+                  <button id="gsetLanPinClearBtn" type="button" onclick="if(typeof clearLanPinFromSettings==='function') clearLanPinFromSettings()" class="hidden px-3 py-1.5 rounded-lg bg-rose-950/50 hover:bg-rose-950/80 border border-rose-800/60 text-[11px] font-semibold text-rose-200 whitespace-nowrap" data-i18n="lanPin.remove_btn">Şifreyi Kaldır</button>
+                </div>
+              </div>
+              <button id="gsetLanPinLockBtn" type="button" onclick="if(typeof logoutLanPinSession==='function') logoutLanPinSession()" class="hidden w-full py-2 px-3 rounded-xl bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-zinc-200 transition" data-i18n="lanPin.lock_btn">Telefon Oturumunu Kilitle</button>
               <div class="flex flex-wrap items-center gap-2">
                 <button id="gsetResetAllLocalDataBtn" type="button" onclick="if(typeof resetAllLocalBrowserData==='function') resetAllLocalBrowserData()" class="flex-1 min-w-[180px] min-h-[34px] py-2 px-3 rounded-xl bg-rose-950/45 hover:bg-rose-950/75 border border-rose-800/60 text-[11px] font-semibold text-rose-200 inline-flex items-center justify-center gap-1.5 transition">
                   <span data-i18n="settings.reset_local_btn">Tüm Yerel Verileri Sıfırla</span>
@@ -3093,10 +3145,10 @@
               <div class="space-y-1.5">
                 <label class="block text-[11px] font-semibold text-zinc-300">Özel Görev &amp; Eğitim Kuralları (En fazla 1500 karakter)</label>
                 <div class="flex flex-wrap gap-1.5">
-                  <button type="button" onclick="appendAiCustomInstructionPreset('Cevapları kısa, maddeli ve doğrudan tut.')" class="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[10px] text-zinc-300">+ Kısa &amp; Maddeli</button>
-                  <button type="button" onclick="appendAiCustomInstructionPreset('Önerilerde önceliği yarım bıraktığım kütüphane serilerime ver.')" class="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[10px] text-zinc-300">+ Önce Kütüphanem</button>
-                  <button type="button" onclick="appendAiCustomInstructionPreset('İzleme sırası sorularında canon ve filler bölümleri mutlaka ayır.')" class="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[10px] text-zinc-300">+ Canon/Filler Ayır</button>
-                  <button type="button" onclick="appendAiCustomInstructionPreset('Psikolojik gerilim, gizem ve iyi yazılmış karakter odaklı yapımlara ağırlık ver.')" class="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[10px] text-zinc-300">+ Psikolojik Odaklı</button>
+                  <button type="button" onclick="appendAiCustomInstructionPreset(t('ai.preset_concise_prompt'))" class="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[10px] text-zinc-300" data-i18n="ai.preset_concise_lbl">+ Kısa &amp; Maddeli</button>
+                  <button type="button" onclick="appendAiCustomInstructionPreset(t('ai.preset_unfinished_prompt'))" class="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[10px] text-zinc-300" data-i18n="ai.preset_unfinished_lbl">+ Önce Kütüphanem</button>
+                  <button type="button" onclick="appendAiCustomInstructionPreset(t('ai.preset_canon_filler_prompt'))" class="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[10px] text-zinc-300" data-i18n="ai.preset_canon_filler_lbl">+ Canon/Filler Ayır</button>
+                  <button type="button" onclick="appendAiCustomInstructionPreset(t('ai.preset_psych_prompt'))" class="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[10px] text-zinc-300" data-i18n="ai.preset_psych_lbl">+ Psikolojik Odaklı</button>
                 </div>
                 <textarea id="aiCustomInstructionsInput" rows="3" maxlength="1500" placeholder="Örn: Uzun spoiler uyarıları yazma, doğrudan soruma odaklan; beğendiğim 8+ puanlı animelere benzer derin kurgulu seriler öner..."
                   class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-accent resize-y"></textarea>
@@ -3185,7 +3237,7 @@
               <div class="space-y-2 min-w-0">
                 <label for="setupLibraryRootInput" class="block text-[11px] font-medium text-zinc-300" data-i18n="settings.setup_folder_label">Aktif Kütüphane Klasör Yolu</label>
                 <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
-                  <input id="setupLibraryRootInput" type="text" placeholder="Örn: D:\Anime veya ~/Videos/Alcheire" class="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 focus:border-accent rounded-lg px-3 py-2 text-xs font-mono text-white outline-none transition">
+                  <input id="setupLibraryRootInput" type="text" placeholder="Örn: D:\Anime veya ~/Videos/Alcheire" data-i18n-placeholder="settings.setup_folder_placeholder" class="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 focus:border-accent rounded-lg px-3 py-2 text-xs font-mono text-white outline-none transition">
                   <button type="button" id="setupPickLibraryFolderBtn" onclick="if(typeof pickSetupLibraryFolder==='function') pickSetupLibraryFolder()" class="hidden min-h-[34px] px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 text-xs font-semibold transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
                     <svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"></path></svg>
                     <span data-i18n="settings.setup_pick_btn">Klasör Seç...</span>
@@ -3226,7 +3278,7 @@
                     <span>%100 Yerel &amp; Aynı Wi-Fi Erişimi</span>
                   </div>
                   <p class="text-zinc-400 leading-relaxed">
-                    Alcheire tamamen bilgisayarınızda çalışır (PC'de <code class="font-mono text-zinc-300">http://localhost:5000</code>). Aynı Wi-Fi ağındaki telefon veya tabletten üst bardaki <strong class="text-zinc-200">Mobil / LAN</strong> QR kodunu okutarak internetsiz izleyebilirsiniz.
+                    Alcheire tamamen bilgisayarınızda çalışır (PC'de <code id="setupActiveLocalUrl" class="font-mono text-zinc-300">http://localhost:5000</code>). Aynı Wi-Fi ağındaki telefon veya tabletten üst bardaki <strong class="text-zinc-200">Mobil / LAN</strong> QR kodunu okutarak internetsiz izleyebilirsiniz.
                   </p>
                 </div>
                 <div class="p-3 rounded-lg bg-zinc-950/75 border border-zinc-800/80 space-y-1">
@@ -3292,10 +3344,10 @@
               </div>
 
               <div class="flex flex-wrap gap-1.5">
-                <button type="button" data-setup-q="Klasör ve altyazı adlandırması nasıl olmalı?" onclick="askSetupQuickQuestion(this.dataset.setupQ)" class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition">Klasör ve altyazı adlandırması nasıl olmalı?</button>
-                <button type="button" data-setup-q="Telefondan nasıl bağlanırım?" onclick="askSetupQuickQuestion(this.dataset.setupQ)" class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition">Telefondan nasıl bağlanırım?</button>
-                <button type="button" data-setup-q="Yeni SSD'ye verilerimi nasıl taşırım?" onclick="askSetupQuickQuestion(this.dataset.setupQ)" class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition">Yeni SSD'ye verilerimi nasıl taşırım?</button>
-                <button type="button" data-setup-q="Video veya altyazı görünmüyorsa ne yapayım?" onclick="askSetupQuickQuestion(this.dataset.setupQ)" class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition">Video veya altyazı görünmüyorsa ne yapayım?</button>
+                <button type="button" onclick="askSetupQuickQuestion(t('setup.quick_q1'))" class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition" data-i18n="setup.quick_q1">Klasör ve altyazı adlandırması nasıl olmalı?</button>
+                <button type="button" onclick="askSetupQuickQuestion(t('setup.quick_q2'))" class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition" data-i18n="setup.quick_q2">Telefondan nasıl bağlanırım?</button>
+                <button type="button" onclick="askSetupQuickQuestion(t('setup.quick_q3'))" class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition" data-i18n="setup.quick_q3">Yeni SSD'ye verilerimi nasıl taşırım?</button>
+                <button type="button" onclick="askSetupQuickQuestion(t('setup.quick_q4'))" class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition" data-i18n="setup.quick_q4">Video veya altyazı görünmüyorsa ne yapayım?</button>
               </div>
 
               <div id="setupAiChatMessages" class="max-h-56 overflow-y-auto space-y-2 p-2.5 rounded-lg bg-zinc-950/80 border border-zinc-800/80 text-xs">
@@ -3475,33 +3527,33 @@
       </div>
 
       <!-- 3-Tab Navigation Bar -->
-      <div id="anilistModalTabs" class="shrink-0 grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-zinc-950/90 border border-zinc-800 text-xs">
-        <button type="button" data-al-tab="account" onclick="switchAniListModalTab('account')" class="al-tab-btn min-h-[34px] px-2.5 py-1.5 rounded-lg font-semibold bg-accent text-zinc-950 inline-flex items-center justify-center gap-1.5 transition">
-          <svg class="ash-ico w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="8" y1="9" x2="16" y2="9"></line><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="12" y2="17"></line></svg>
-          <span class="truncate">Hesabım &amp; Listeler</span>
+      <div id="anilistModalTabs" class="shrink-0 grid grid-cols-3 gap-1 sm:gap-1.5 p-1 rounded-xl bg-zinc-950/90 border border-zinc-800 text-[10px] sm:text-xs">
+        <button type="button" data-al-tab="account" onclick="switchAniListModalTab('account')" class="al-tab-btn min-h-[34px] px-1.5 sm:px-2.5 py-1.5 rounded-lg font-semibold bg-accent text-zinc-950 inline-flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 leading-tight text-center transition">
+          <svg class="ash-ico w-3.5 h-3.5 shrink-0 hidden sm:inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="8" y1="9" x2="16" y2="9"></line><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="12" y2="17"></line></svg>
+          <span class="line-clamp-2 sm:truncate">Hesabım &amp; Listeler</span>
         </button>
-        <button type="button" data-al-tab="diff" onclick="switchAniListModalTab('diff')" class="al-tab-btn min-h-[34px] px-2.5 py-1.5 rounded-lg font-medium text-zinc-400 hover:text-white hover:bg-zinc-800/60 inline-flex items-center justify-center gap-1.5 transition">
-          <svg class="ash-ico w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
-          <span class="truncate">Yerel → AniList Farkı</span>
-          <span id="anilistDiffTabBadge" class="hidden px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-mono text-white leading-none">0</span>
+        <button type="button" data-al-tab="diff" onclick="switchAniListModalTab('diff')" class="al-tab-btn min-h-[34px] px-1.5 sm:px-2.5 py-1.5 rounded-lg font-medium text-zinc-400 hover:text-white hover:bg-zinc-800/60 inline-flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 leading-tight text-center transition">
+          <svg class="ash-ico w-3.5 h-3.5 shrink-0 hidden sm:inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+          <span class="line-clamp-2 sm:truncate">Yerel → AniList Farkı</span>
+          <span id="anilistDiffTabBadge" class="hidden px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-mono text-white leading-none shrink-0">0</span>
         </button>
-        <button type="button" data-al-tab="bulk" onclick="switchAniListModalTab('bulk')" class="al-tab-btn min-h-[34px] px-2.5 py-1.5 rounded-lg font-medium text-zinc-400 hover:text-white hover:bg-zinc-800/60 inline-flex items-center justify-center gap-1.5 transition">
-          <svg class="ash-ico w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"></path><polyline points="5 12 12 5 19 12"></polyline></svg>
-          <span class="truncate">Toplu Aktarım</span>
-          <span id="anilistBulkTabBadge" class="hidden px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-mono text-white leading-none">0</span>
+        <button type="button" data-al-tab="bulk" onclick="switchAniListModalTab('bulk')" class="al-tab-btn min-h-[34px] px-1.5 sm:px-2.5 py-1.5 rounded-lg font-medium text-zinc-400 hover:text-white hover:bg-zinc-800/60 inline-flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 leading-tight text-center transition">
+          <svg class="ash-ico w-3.5 h-3.5 shrink-0 hidden sm:inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"></path><polyline points="5 12 12 5 19 12"></polyline></svg>
+          <span class="line-clamp-2 sm:truncate">Toplu Aktarım</span>
+          <span id="anilistBulkTabBadge" class="hidden px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-mono text-white leading-none shrink-0">0</span>
         </button>
       </div>
 
       <!-- TAB 1: ACCOUNT & LISTS -->
       <div id="anilistTabPane_account" class="al-tab-pane flex-1 min-h-0 flex flex-col space-y-3 overflow-hidden">
         <!-- Compact Profile Summary Card -->
-        <div id="anilistProfileCard" class="shrink-0 rounded-xl bg-zinc-900/75 border border-zinc-800 p-3 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
+        <div id="anilistProfileCard" class="shrink-0 rounded-xl bg-zinc-900/75 border border-zinc-800 p-3 flex flex-wrap items-center justify-between gap-2.5 min-w-0 max-w-full overflow-hidden">
+          <div class="flex items-center gap-3 flex-1 min-w-0">
             <div id="anilistAvatarWrap" class="w-11 h-11 rounded-xl bg-zinc-950 border border-zinc-800 overflow-hidden flex items-center justify-center shrink-0 text-sm font-bold text-accent">
               <svg class="ash-ico w-5 h-5 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"></path></svg>
             </div>
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 min-w-0">
                 <span id="anilistProfileName" class="text-xs sm:text-sm font-bold text-white truncate">AniList Hesabı Bağlanmadı</span>
                 <a id="anilistProfileExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-[10px] text-accent hover:underline font-mono shrink-0">Profil ↗</a>
               </div>
@@ -3510,14 +3562,14 @@
               </div>
             </div>
           </div>
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <div id="anilistProfileStatsPills" class="hidden flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+          <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto min-w-0 max-w-full">
+            <div id="anilistProfileStatsPills" class="hidden flex flex-wrap items-center gap-1.5 text-[10px] font-mono min-w-0">
               <span class="px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-200">Anime: <strong id="alStatAnimeCount" class="text-white">0</strong></span>
               <span class="px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-200">Bölüm: <strong id="alStatEpCount" class="text-white">0</strong></span>
               <span class="px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-200">Ort: <strong id="alStatMeanScore" class="text-accent">0</strong></span>
               <span class="px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-200">Fav: <strong id="alStatFavCount" class="text-rose-300">0</strong></span>
             </div>
-            <button type="button" onclick="refreshAniListAccount(true)" class="min-h-[30px] px-2.5 py-1 rounded-lg ash-btn-secondary text-[11px] font-medium inline-flex items-center gap-1.5">
+            <button type="button" onclick="refreshAniListAccount(true)" class="min-h-[30px] px-2.5 py-1 rounded-lg ash-btn-secondary text-[11px] font-medium inline-flex items-center gap-1.5 shrink-0">
               <svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
               <span>Yenile</span>
             </button>
@@ -3629,9 +3681,9 @@
   <!-- =======================================================================
        ALCHEIRE AI LEFT DRAWER & EDGE HANDLE (#alcheireAiDrawer)
        ======================================================================= -->
-  <button type="button" id="alcheireAiDrawerHandle" onclick="toggleAlcheireAiDrawer()" aria-label="Alcheire AI Çekmecesini Aç (Alt+A)" title="Alcheire AI Asistan (Alt+A)" class="hidden fixed left-0 top-1/2 -translate-y-1/2 z-[60] flex-col items-center justify-center gap-1 py-3 px-2 cursor-pointer select-none backdrop-blur-md">
+  <button type="button" id="alcheireAiDrawerHandle" onclick="toggleAlcheireAiDrawer()" aria-label="Alcheire AI Çekmecesini Aç (Alt+A)" title="Alcheire AI Asistan (Alt+A)" class="hidden fixed left-0 top-1/2 -translate-y-1/2 z-[35] flex-col items-center justify-center gap-1 py-3 px-2 cursor-pointer select-none backdrop-blur-md">
     <svg class="ash-ico w-3.5 h-3.5 text-accent shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3z"></path><path d="M19 3v3"></path><path d="M17.5 4.5h3"></path><path d="M5 17v3"></path><path d="M3.5 18.5h3"></path></svg>
-    <span class="text-[10px] font-mono font-bold tracking-widest leading-none">AI</span>
+    <span class="text-[10px] font-mono font-bold tracking-widest leading-none" data-i18n="nav.ai">AI</span>
   </button>
 
   <div id="alcheireAiDrawerBackdrop" onclick="closeAlcheireAiDrawer()" aria-hidden="true"></div>
@@ -3676,18 +3728,18 @@
     <div id="alcheireDrawerMessages" class="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-2.5 text-xs"></div>
 
     <!-- Footer Input -->
-    <div class="shrink-0 p-3 border-t border-zinc-800 bg-[#0d0f15]/85 space-y-1.5">
+    <div class="shrink-0 p-2.5 sm:p-3 border-t border-zinc-800 bg-[#0d0f15]/85 space-y-1.5 min-w-0 w-full">
       <div id="alcheireDrawerImagePreview" class="hidden items-center gap-2 p-1.5 rounded-lg bg-zinc-950/90 border border-zinc-800"></div>
-      <div class="flex items-center gap-1.5">
+      <div class="flex items-center gap-1.5 min-w-0 w-full">
         <input id="alcheireDrawerImageFileInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="handleAiChatImageFileChange(event, 'drawer')">
-        <button type="button" onclick="captureAiChatVideoFrame('drawer')" title="Açık video karesini yakala (SS)" aria-label="Video karesini yakala" class="min-h-[34px] px-2 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white transition shrink-0 inline-flex items-center justify-center">
+        <button type="button" onclick="captureAiChatVideoFrame('drawer')" title="Açık video karesini yakala (SS)" aria-label="Video karesini yakala" class="w-9 h-9 p-0 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white transition shrink-0 inline-flex items-center justify-center">
           <svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
         </button>
-        <button type="button" onclick="triggerAiChatImagePicker('drawer')" title="Dosyadan görsel / SS ekle (veya Ctrl+V)" aria-label="Görsel ekle" class="min-h-[34px] px-2 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white transition shrink-0 inline-flex items-center justify-center">
+        <button type="button" onclick="triggerAiChatImagePicker('drawer')" title="Dosyadan görsel / SS ekle (veya Ctrl+V)" aria-label="Görsel ekle" class="w-9 h-9 p-0 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white transition shrink-0 inline-flex items-center justify-center">
           <svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
         </button>
-        <input id="alcheireDrawerInput" type="text" placeholder="Soru sor veya SS yapıştır (Ctrl+V)..." data-i18n-placeholder="ai.send_placeholder" onpaste="handleAiChatPaste(event, 'drawer')" onkeydown="if(event.key==='Enter'){event.preventDefault();sendAlcheireAiDrawerMessage();}" class="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 focus:border-accent rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none transition">
-        <button type="button" id="alcheireDrawerSendBtn" onclick="sendAlcheireAiDrawerMessage()" class="min-h-[34px] px-3 py-2 rounded-xl ash-btn-primary text-xs font-semibold shrink-0 inline-flex items-center gap-1.5">
+        <input id="alcheireDrawerInput" type="text" placeholder="Soru sor veya SS yapıştır (Ctrl+V)..." data-i18n-placeholder="ai.send_placeholder" onpaste="handleAiChatPaste(event, 'drawer')" onkeydown="if(event.key==='Enter'){event.preventDefault();sendAlcheireAiDrawerMessage();}" class="flex-1 min-w-0 w-0 bg-zinc-950 border border-zinc-800 focus:border-accent rounded-xl px-2.5 sm:px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none transition">
+        <button type="button" id="alcheireDrawerSendBtn" onclick="sendAlcheireAiDrawerMessage()" class="min-h-[36px] px-2.5 sm:px-3 py-2 rounded-xl ash-btn-primary text-xs font-semibold shrink-0 inline-flex items-center gap-1.5">
           <span data-i18n="ai.send">Gönder</span>
         </button>
       </div>
@@ -3733,6 +3785,10 @@
           <p id="mobileNetworkHint" class="text-[10px] text-zinc-500">
             Not: Bağlantı açılmazsa Windows Defender Güvenlik Duvarı'nda Python (port 5000) için "Özel Ağ" izni verdiğinizden emin olun.
           </p>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span id="mobileQrPinStatusBadge" class="text-[10px] text-zinc-400" data-i18n="lanPin.qr_badge_off">Şifre koruması: Kapalı</span>
+            <button id="mobileQrManagePinBtn" type="button" onclick="closeMobileQrModal(); if(typeof openSettingsModal==='function'){openSettingsModal('system'); setTimeout(()=>{const el=document.getElementById('gsetLanPinInput'); if(el) el.focus();},120);}" class="hidden text-[10px] font-semibold text-accent hover:underline whitespace-nowrap" data-i18n="lanPin.qr_manage_btn">Şifre Ayarı</button>
+          </div>
         </div>
 
         <!-- Offline PWA Setup Guide (Collapsible Advanced Section) -->
@@ -3749,7 +3805,7 @@
               <button id="pwaInstallMobileBtn" onclick="triggerPwaInstallPrompt()" class="hidden w-full px-2.5 py-2 rounded-lg ash-btn-primary text-xs font-semibold text-center">
                 <svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2"></rect><line x1="11" y1="18" x2="13" y2="18"></line></svg> Uygulamayı Ana Ekrana Kur
               </button>
-              <button onclick="copyTextWithToast('chrome://flags/#unsafely-treat-insecure-origin-as-secure', 'Chrome Flag adresi kopyalandı!')" class="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg ash-btn-secondary text-[10px] text-zinc-200 hover:text-white text-center truncate">
+              <button onclick="copyTextWithToast('chrome://flags/#unsafely-treat-insecure-origin-as-secure', t('qr.chrome_flag_copied'))" class="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg ash-btn-secondary text-[10px] text-zinc-200 hover:text-white text-center truncate">
                 chrome://flags/... kopyala
               </button>
               <button onclick="copyMobileLanUrl()" class="px-2.5 py-1.5 rounded-lg ash-btn-secondary text-[10px] text-accent-light hover:text-white whitespace-nowrap">
@@ -3997,10 +4053,10 @@
 
         <div id="recAiTabPanelChat" class="space-y-3">
           <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="askQuickGlobalAiChat('Bu akşam ne izlesem? Kütüphanemden ve ruh halime uygun seçeneklerden 2-3 tane öner.')" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-200">Bu akşam ne izlesem?</button>
-            <button type="button" onclick="askQuickGlobalAiChat('Yarıda bıraktığım serilerden hangisine devam etmem daha iyi olur? (Spoilersız)')" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-200">Yarım kalan serim?</button>
-            <button type="button" onclick="askQuickGlobalAiChat('Son aldığım bölüm ve ekran görüntüsü notlarıma göre nasıl bir anime seçimi yakışır?')" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-200">Sahne notlarıma göre</button>
-            <button type="button" onclick="askQuickGlobalAiChat('Alcheire kısayolları (Z sarma geri alma, L ekran kilidi, Çevrimdışı Kasa) nasıl kullanılır?')" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-200">Alcheire rehberi</button>
+            <button type="button" onclick="askQuickGlobalAiChat(t('ai.global_quick_tonight_prompt'))" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-200" data-i18n="ai.global_quick_tonight_lbl">Bu akşam ne izlesem?</button>
+            <button type="button" onclick="askQuickGlobalAiChat(t('ai.global_quick_resume_prompt'))" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-200" data-i18n="ai.global_quick_resume_lbl">Yarım kalan serim?</button>
+            <button type="button" onclick="askQuickGlobalAiChat(t('ai.global_quick_notes_prompt'))" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-200" data-i18n="ai.global_quick_notes_lbl">Sahne notlarıma göre</button>
+            <button type="button" onclick="askQuickGlobalAiChat(t('ai.global_quick_guide_prompt'))" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-200" data-i18n="ai.global_quick_guide_lbl">Alcheire rehberi</button>
           </div>
           <div id="globalAiChatMessages" class="space-y-2 max-h-56 overflow-y-auto pr-1 text-xs text-zinc-300">
             <div class="text-zinc-500 text-[11px]">Kütüphanen, kaldığın bölümler, notların veya "bu akşam ne izlesem?" hakkında soru sorabilirsin.</div>
@@ -4014,10 +4070,10 @@
 
         <div id="recAiTabPanelMood" class="hidden space-y-3">
           <div class="flex flex-wrap items-center gap-1.5">
-            <button onclick="setAiRecommendPreset('Kafamı yormayacak akıcı çerezlik komedi veya slice of life')" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300">Çerezlik Komedi</button>
-            <button onclick="setAiRecommendPreset('Beyin yakan bilim kurgu, zaman yolculuğu veya gizem gerilim')" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300">Beyin Yakan Bilim Kurgu</button>
-            <button onclick="setAiRecommendPreset('Temposu düşmeyen, yüksek aksiyonlu ve kısa sürede biten seri')" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300" data-i18n="mood.fast_action">Hızlı Aksiyon</button>
-            <button onclick="setAiRecommendPreset('Karanlık atmosferli psikolojik dram')" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300">Karanlık Psikolojik</button>
+            <button onclick="setAiRecommendPreset(t('ai.mood_comedy_prompt'))" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300" data-i18n="ai.mood_comedy_lbl">Çerezlik Komedi</button>
+            <button onclick="setAiRecommendPreset(t('ai.mood_scifi_prompt'))" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300" data-i18n="ai.mood_scifi_lbl">Beyin Yakan Bilim Kurgu</button>
+            <button onclick="setAiRecommendPreset(t('ai.mood_action_prompt'))" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300" data-i18n="mood.fast_action">Hızlı Aksiyon</button>
+            <button onclick="setAiRecommendPreset(t('ai.mood_dark_prompt'))" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300" data-i18n="ai.mood_dark_lbl">Karanlık Psikolojik</button>
           </div>
           <div class="flex items-center gap-2">
             <input id="aiRecommendQueryInput" type="text" placeholder="Örn: Steins;Gate tadında ama kütüphanemde olmayan kısa bir gizem serisi öner..." onkeydown="if(event.key === 'Enter') runAiRecommendation()"
@@ -4135,7 +4191,7 @@
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        <button id="globalSleepWarningExtendBtn" type="button" onclick="extendSleepTimer(15)" class="min-h-[30px] px-2.5 py-1 rounded-lg ash-btn-secondary text-[11px] font-semibold whitespace-nowrap">+15 dk</button>
+        <button id="globalSleepWarningExtendBtn" type="button" onclick="extendSleepTimer(15)" class="min-h-[30px] px-2.5 py-1 rounded-lg ash-btn-secondary text-[11px] font-semibold whitespace-nowrap" data-i18n="player.sleep_extend_15">+15 dk</button>
         <button id="globalSleepWarningCancelBtn" type="button" onclick="cancelSleepTimer(true)" class="min-h-[30px] px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-700/70 text-rose-100 text-[11px] font-bold whitespace-nowrap transition">İptal Et</button>
       </div>
     </div>
@@ -4223,5 +4279,21 @@
   <script defer src="/static/js/settings.js"></script>
   <script defer src="/static/js/crimson_theme.js"></script>
   <script defer src="/static/js/app.js"></script>
+  <!-- Full-Screen Wi-Fi / LAN PIN Gate Modal -->
+  <div id="lanPinGateModal" role="dialog" aria-modal="true" aria-labelledby="lanPinGateTitle" class="hidden fixed inset-0 z-[9999] bg-[#09090b] flex items-center justify-center p-4">
+    <form onsubmit="if(typeof submitLanPinUnlock==='function') submitLanPinUnlock(event); return false;" class="w-full max-w-sm rounded-2xl bg-zinc-950 border border-zinc-800 shadow-2xl p-6 space-y-4">
+      <div class="text-center space-y-1.5">
+        <div class="text-lg font-extrabold tracking-tight text-white">ALCHEIRE</div>
+        <h2 id="lanPinGateTitle" class="text-sm font-bold text-zinc-100" data-i18n="lanPin.gate_title">Wi-Fi Şifresi Gerekli</h2>
+        <p class="text-xs text-zinc-400 leading-relaxed" data-i18n="lanPin.gate_desc">Bu kütüphaneye telefondan erişmek için bilgisayarda belirlenen şifreyi (PIN) girin.</p>
+      </div>
+      <div class="space-y-2">
+        <input id="lanPinUnlockInput" type="password" autocomplete="current-password" maxlength="32" autocorrect="off" autocapitalize="off" spellcheck="false" data-i18n-placeholder="lanPin.gate_placeholder" placeholder="Şifre (PIN)"
+          class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-accent">
+        <p id="lanPinUnlockError" class="text-xs text-rose-400 min-h-[16px] text-center" role="alert"></p>
+      </div>
+      <button id="lanPinUnlockSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl ash-btn-primary text-sm font-semibold transition" data-i18n="lanPin.gate_submit">Giriş Yap</button>
+    </form>
+  </div>
 </body>
 </html>

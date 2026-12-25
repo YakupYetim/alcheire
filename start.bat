@@ -36,10 +36,27 @@ pause
 exit /b 1
 
 :PYTHON_FOUND
+set "HAS_EXTRA_ARGS="
+set "NEXT_IS_PORT="
+for %%a in (%*) do (
+    if defined NEXT_IS_PORT (
+        set "ALCHEIRE_PORT=%%~a"
+        set "ACTIVE_PORT=%%~a"
+        set "NEXT_IS_PORT="
+    ) else if /I "%%~a"=="--port" (
+        set "NEXT_IS_PORT=1"
+    ) else (
+        set "HAS_EXTRA_ARGS=1"
+    )
+)
+
 set "FOUND_PORT="
 for /f "delims=" %%p in ('%PYTHON_CLI% -B server.py --probe-port %ALCHEIRE_PORT%') do set "FOUND_PORT=%%p"
 if defined FOUND_PORT (
     set "ACTIVE_PORT=!FOUND_PORT!"
+    if defined HAS_EXTRA_ARGS (
+        echo [Alcheire] Server is already running on port !ACTIVE_PORT!; stop it first to apply new flags.
+    )
     goto :OPEN_BROWSER
 )
 

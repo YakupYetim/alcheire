@@ -4,9 +4,9 @@
     const KEYBINDING_DEFS = Object.freeze([
       { id: 'playPause', labelKey: 'settings.kb_play_pause', defaultCombo: 'Space', scope: 'player' },
       { id: 'playPauseAlt', labelKey: 'settings.kb_play_pause_alt', defaultCombo: 'KeyK', scope: 'player' },
-      { id: 'rewind', labelKey: 'settings.kb_rewind', defaultCombo: 'ArrowLeft', scope: 'player', dynamicId: 'shortcutRewindText' },
-      { id: 'forward', labelKey: 'settings.kb_forward', defaultCombo: 'ArrowRight', scope: 'player', dynamicId: 'shortcutForwardText' },
-      { id: 'skipOpening', labelKey: 'settings.kb_skip_opening', defaultCombo: 'KeyS', scope: 'player', dynamicId: 'shortcutOpSkipText' },
+      { id: 'rewind', labelKey: 'settings.kb_rewind', defaultCombo: 'ArrowLeft', scope: 'player' },
+      { id: 'forward', labelKey: 'settings.kb_forward', defaultCombo: 'ArrowRight', scope: 'player' },
+      { id: 'skipOpening', labelKey: 'settings.kb_skip_opening', defaultCombo: 'KeyS', scope: 'player' },
       { id: 'undoSeek', labelKey: 'settings.kb_undo_seek', defaultCombo: 'KeyZ', scope: 'player', accentClass: 'text-rose-300 font-medium', iconSvg: '<svg class="ash-ico w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 7 4 12 9 17"></polyline><path d="M20 17v-2a5 5 0 0 0-5-5H4"></path></svg>' },
       { id: 'screenLock', labelKey: 'settings.kb_screen_lock', defaultCombo: 'KeyL', scope: 'player', accentClass: 'text-amber-300 font-medium', iconSvg: '<svg class="ash-ico w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>' },
       { id: 'nextEpisode', labelKey: 'settings.kb_next_ep', defaultCombo: 'KeyN', scope: 'player' },
@@ -327,7 +327,6 @@
         }
         const lbl = document.createElement('span');
         lbl.className = 'truncate';
-        if (def.dynamicId) lbl.id = def.dynamicId;
         lbl.textContent = _getDynamicActionLabel(def);
         left.appendChild(lbl);
 
@@ -725,11 +724,10 @@
       const forwardLabel = document.getElementById('forwardSkipLabel');
       if (rewindLabel) rewindLabel.textContent = '-' + step + 's';
       if (forwardLabel) forwardLabel.textContent = '+' + step + 's';
-
-      const shortcutRewind = document.getElementById('shortcutRewindText');
-      const shortcutForward = document.getElementById('shortcutForwardText');
-      if (shortcutRewind) shortcutRewind.textContent = t('settings.kb_rewind_step', { step });
-      if (shortcutForward) shortcutForward.textContent = t('settings.kb_forward_step', { step });
+      const kbGrid = document.getElementById('keybindingsGrid');
+      if (kbGrid && kbGrid.childElementCount > 0 && typeof renderKeybindingsSettingsUI === 'function') {
+        renderKeybindingsSettingsUI();
+      }
 
       // Highlight skip step button
       const opts = document.getElementById('skipStepOptions');
@@ -1029,31 +1027,10 @@
     }
 
     function isSettingsDrillDownMode() {
-      const ui = _ensureUiSettingsSchema();
-      if (ui && ui.settingsLayoutMode === 'layered') return true;
       const w = (typeof window !== 'undefined' && Number.isFinite(Number(window.innerWidth)))
         ? Number(window.innerWidth)
         : 0;
-      if (w > 0 && w < 768) return true;
-      return false;
-    }
-
-    function setGlobalSettingsLayoutMode(mode) {
-      const ui = _ensureUiSettingsSchema();
-      if (!ui) return;
-      ui.settingsLayoutMode = (mode === 'layered') ? 'layered' : 'hybrid';
-      currentSettingsDrillStage = (ui.settingsLayoutMode === 'layered') ? 'root' : 'detail';
-      if (typeof saveUserSettings === 'function') saveUserSettings();
-      syncSettingsModalLayoutUI();
-    }
-
-    function toggleGlobalSettingsLayoutMode() {
-      const ui = _ensureUiSettingsSchema();
-      const next = (ui && ui.settingsLayoutMode === 'layered') ? 'hybrid' : 'layered';
-      setGlobalSettingsLayoutMode(next);
-      if (typeof showFloatingToast === 'function') {
-        showFloatingToast(t(next === 'layered' ? 'settings.layout_layered_toast' : 'settings.layout_hybrid_toast'));
-      }
+      return w > 0 && w < 768;
     }
 
     function openSettingsDrillCategory(tabName) {
@@ -1157,13 +1134,7 @@
     }
 
     function syncSettingsModalLayoutUI() {
-      const ui = _ensureUiSettingsSchema();
-      const modeIconEl = document.getElementById('settingsLayoutModeIcon');
-      const modeLabelEl = document.getElementById('settingsLayoutModeLabel');
-      const isLayeredPref = ui && ui.settingsLayoutMode === 'layered';
-      if (modeIconEl) setElementIcon(modeIconEl, 'layers', 'w-3.5 h-3.5');
-      if (modeLabelEl) modeLabelEl.textContent = t(isLayeredPref ? 'settings.layout_layered_lbl' : 'settings.layout_hybrid_lbl');
-
+      _ensureUiSettingsSchema();
       updateGlobalSettingsCategorySummaries();
 
       const drillMode = isSettingsDrillDownMode();
@@ -2161,22 +2132,18 @@
         }
       } catch (e) {}
       try {
-        if (typeof clearAllOfflineVaultData === 'function') {
-          await clearAllOfflineVaultData();
-        } else {
-          if (typeof indexedDB !== 'undefined' && typeof indexedDB.deleteDatabase === 'function') {
-            ['ash_offline_vault_idb', 'AlcheireOfflineVault'].forEach(dbName => {
-              try { indexedDB.deleteDatabase(dbName); } catch (_) {}
-            });
-          }
-          if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.getDirectory === 'function') {
-            try {
-              const root = await navigator.storage.getDirectory();
-              if (root && typeof root.removeEntry === 'function') {
-                await root.removeEntry('ash_offline_vault', { recursive: true }).catch(() => {});
-              }
-            } catch (_) {}
-          }
+        if (typeof indexedDB !== 'undefined' && typeof indexedDB.deleteDatabase === 'function') {
+          ['ash_offline_vault_idb', 'AlcheireOfflineVault'].forEach(dbName => {
+            try { indexedDB.deleteDatabase(dbName); } catch (_) {}
+          });
+        }
+        if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.getDirectory === 'function') {
+          try {
+            const root = await navigator.storage.getDirectory();
+            if (root && typeof root.removeEntry === 'function') {
+              await root.removeEntry('ash_offline_vault', { recursive: true }).catch(() => {});
+            }
+          } catch (_) {}
         }
       } catch (e) {}
       if (typeof offlineVaultIndex !== 'undefined') offlineVaultIndex = {};
@@ -2414,5 +2381,56 @@
           if (btn) btn.disabled = false;
           _renderSetupAiChatMessages();
         }
+      }
+    }
+
+    function toggleMobileHeaderOverflowMenu(e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      const menu = document.getElementById('mobileHeaderOverflowMenu');
+      const btn = document.getElementById('mobileHeaderMoreBtn');
+      if (!menu) return;
+      const willOpen = menu.classList.contains('hidden');
+      menu.classList.toggle('hidden', !willOpen);
+      if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    }
+
+    function closeMobileHeaderOverflowMenu() {
+      const menu = document.getElementById('mobileHeaderOverflowMenu');
+      const btn = document.getElementById('mobileHeaderMoreBtn');
+      if (menu) menu.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+
+    function syncActivePortLabels() {
+      if (typeof window === 'undefined' || !window.location) return;
+      const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+      const activePort = isHttp && window.location.port ? window.location.port : '5000';
+      const activeOrigin = isHttp && window.location.origin ? window.location.origin : `http://localhost:${activePort}`;
+      const localUrlEl = document.getElementById('setupActiveLocalUrl');
+      if (localUrlEl) localUrlEl.textContent = activeOrigin;
+      const fwNoteEl = document.getElementById('mobileNetworkHint');
+      if (fwNoteEl && typeof t === 'function') {
+        fwNoteEl.textContent = t('qr.firewall_note', { port: activePort });
+      }
+    }
+
+    if (typeof document !== 'undefined' && !window.__ashMobileHeaderMenuBound) {
+      window.__ashMobileHeaderMenuBound = true;
+      document.addEventListener('click', (e) => {
+        const wrap = document.getElementById('mobileHeaderMoreWrap');
+        if (wrap && !wrap.contains(e.target)) {
+          closeMobileHeaderOverflowMenu();
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeMobileHeaderOverflowMenu();
+          if (typeof closeAllPlayerPopovers === 'function') closeAllPlayerPopovers();
+        }
+      });
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', syncActivePortLabels);
+      } else {
+        syncActivePortLabels();
       }
     }

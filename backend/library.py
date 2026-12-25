@@ -23,6 +23,7 @@ from backend.config import (
     load_custom_metadata,
     resolve_runtime_path,
 )
+from backend.security import is_path_within
 
 _TR_SLUG_TRANS = str.maketrans({
     "ç": "c", "Ç": "c",
@@ -325,7 +326,7 @@ def _match_subtitles_in_dir(
 
         full_sub = os.path.join(dir_path, fname)
         real_sub = os.path.realpath(full_sub)
-        if not (real_sub == real_root or real_sub.startswith(real_root + os.sep)):
+        if not is_path_within(real_sub, real_root):
             continue
         try:
             rel_sub = os.path.relpath(real_sub, real_root).replace("\\", "/")
@@ -538,7 +539,7 @@ class SubtitleSearchIndex:
                         if not rel_sub:
                             continue
                         cand = os.path.realpath(os.path.join(real_root, *rel_sub.split("/")))
-                        if not (cand == real_root or cand.startswith(real_root + os.sep)) or not os.path.isfile(cand):
+                        if not is_path_within(cand, real_root) or not os.path.isfile(cand):
                             continue
                         try:
                             mtime = float(os.path.getmtime(cand))
@@ -798,7 +799,7 @@ class MediaLibraryService:
                         continue
 
                     real_vp = os.path.realpath(video_path)
-                    if not (real_vp == real_root or real_vp.startswith(real_root + os.sep)):
+                    if not is_path_within(real_vp, real_root):
                         continue
 
                     # Filter incomplete downloads (.part, .tmp, etc.)
@@ -923,7 +924,7 @@ class MediaLibraryService:
                                 if name.lower() in IGNORED_LIBRARY_DIRS:
                                     continue
                                 real_sub = os.path.realpath(root_entry.path)
-                                if not (real_sub == real_root or real_sub.startswith(real_root + os.sep)):
+                                if not is_path_within(real_sub, real_root):
                                     continue
                                 if real_sub in visited_realpaths:
                                     continue
@@ -942,7 +943,7 @@ class MediaLibraryService:
                                 elif not (any(lower_fn.endswith(ext) for ext in INCOMPLETE_EXTENSIONS) or ".part" in lower_fn):
                                     if lower_fn.endswith(tuple(ALLOWED_VIDEO_EXTS)):
                                         real_f = os.path.realpath(root_entry.path)
-                                        if real_f == real_root or real_f.startswith(real_root + os.sep):
+                                        if is_path_within(real_f, real_root):
                                             size_b = root_entry.stat(follow_symlinks=False).st_size
                                             root_videos.append((name, root_entry.path, size_b))
                         except OSError:
@@ -1074,7 +1075,7 @@ class MediaLibraryService:
                     while stack:
                         cur_dir, depth, rel_subfolders = stack.pop()
                         real_cur = os.path.realpath(cur_dir)
-                        if not (real_cur == real_root or real_cur.startswith(real_root + os.sep)):
+                        if not is_path_within(real_cur, real_root):
                             continue
 
                         dir_videos: List[Tuple[str, str, int]] = []
@@ -1093,7 +1094,7 @@ class MediaLibraryService:
                                         if d_entry.is_dir(follow_symlinks=False):
                                             if depth < max_depth and d_name.lower() not in IGNORED_LIBRARY_DIRS:
                                                 real_child = os.path.realpath(d_entry.path)
-                                                if not (real_child == real_root or real_child.startswith(real_root + os.sep)):
+                                                if not is_path_within(real_child, real_root):
                                                     continue
                                                 if real_child in visited_realpaths:
                                                     continue
@@ -1112,7 +1113,7 @@ class MediaLibraryService:
                                             elif not (any(lower_fn.endswith(ext) for ext in INCOMPLETE_EXTENSIONS) or ".part" in lower_fn):
                                                 if lower_fn.endswith(tuple(ALLOWED_VIDEO_EXTS)):
                                                     real_f = os.path.realpath(d_entry.path)
-                                                    if real_f == real_root or real_f.startswith(real_root + os.sep):
+                                                    if is_path_within(real_f, real_root):
                                                         size_b = d_entry.stat(follow_symlinks=False).st_size
                                                         dir_videos.append((d_name, d_entry.path, size_b))
                                     except OSError:
@@ -1401,14 +1402,15 @@ class MediaLibraryService:
                     return f"/api/posters/{slug_file}"
             safe_custom_slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(slug or "")).strip("_")
             if safe_custom_slug:
-                custom_file = f"custom_{safe_custom_slug}.jpg"
-                if use_cache:
-                    if custom_file in _posters_files:
+                for ext in (".jpg", ".jpeg", ".png", ".webp"):
+                    custom_file = f"custom_{safe_custom_slug}{ext}"
+                    if use_cache:
+                        if custom_file in _posters_files:
+                            return f"/api/posters/{custom_file}"
+                        if _posters_lower and custom_file.lower() in _posters_lower:
+                            return f"/api/posters/{_posters_lower[custom_file.lower()]}"
+                    elif os.path.exists(os.path.join(self.posters_dir, custom_file)):
                         return f"/api/posters/{custom_file}"
-                    if _posters_lower and custom_file.lower() in _posters_lower:
-                        return f"/api/posters/{_posters_lower[custom_file.lower()]}"
-                elif os.path.exists(os.path.join(self.posters_dir, custom_file)):
-                    return f"/api/posters/{custom_file}"
 
         return f"/api/posters/{slug}.svg"
 

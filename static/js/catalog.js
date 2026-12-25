@@ -112,7 +112,6 @@
       const bAll = document.getElementById('badgeCountAll');
       const bActive = document.getElementById('badgeCountActive');
       const bComp = document.getElementById('badgeCountCompleted');
-      const qComp = document.getElementById('quickCompletedCount');
       const shelfBadge = document.getElementById('completedShelfBadge');
       const sAnimeEl = document.getElementById('statsAnimeCount');
       const sEpEl = document.getElementById('statsEpisodeCount');
@@ -121,7 +120,6 @@
       if (bActive) bActive.textContent = activeCount;
       if (bComp) bComp.textContent = completedCount;
       if (typeof updateWatchlistBadgeCount === 'function') updateWatchlistBadgeCount();
-      if (qComp) qComp.textContent = '(' + completedCount + ')';
       if (shelfBadge) shelfBadge.textContent = t('catalog.series_count', { count: completedCount });
       const srvAnimeCnt = sAnimeEl && sAnimeEl.dataset.serverCount ? Number(sAnimeEl.dataset.serverCount) : totalCount;
       const srvEpCnt = sEpEl && sEpEl.dataset.serverCount ? Number(sEpEl.dataset.serverCount) : totalEpsEstimate;
@@ -129,39 +127,11 @@
       if (sEpEl) sEpEl.textContent = t('catalog.episode_count', { count: srvEpCnt });
     }
 
-    function _ensureCardArcsSymbol() {
-      if (typeof document === 'undefined') return;
-      if (document.getElementById('alcheireCardArcsSymbol')) return;
-      const host = document.body || document.documentElement;
-      if (!host) return;
-      const ns = 'http://www.w3.org/2000/svg';
-      const wrapper = document.createElementNS(ns, 'svg');
-      wrapper.setAttribute('aria-hidden', 'true');
-      wrapper.style.position = 'absolute';
-      wrapper.style.width = '0';
-      wrapper.style.height = '0';
-      wrapper.style.overflow = 'hidden';
-      wrapper.innerHTML = '<defs><symbol id="alcheireCardArcsSymbol" viewBox="0 0 200 300" preserveAspectRatio="none">' +
-        '<path pathLength="100" class="arc-halo" d="M 2 54 L 13 42 L 18 47 L 31 28 L 41 33 L 58 14 L 74 4" />' +
-        '<path pathLength="100" class="arc-mid" d="M 2 54 L 13 42 L 18 47 L 31 28 L 41 33 L 58 14 L 74 4" />' +
-        '<path pathLength="100" class="arc-core" d="M 2 54 L 13 42 L 18 47 L 31 28 L 41 33 L 58 14 L 74 4" />' +
-        '<path pathLength="100" class="arc-branch arc-branch-mid" d="M 31 28 L 24 14 L 32 4 M 41 33 L 54 38 L 67 27" />' +
-        '<path pathLength="100" class="arc-branch arc-branch-core" d="M 31 28 L 24 14 L 32 4 M 41 33 L 54 38 L 67 27" />' +
-        '<path pathLength="100" class="arc-halo" d="M 198 242 L 186 254 L 181 249 L 166 269 L 156 264 L 138 286 L 122 296" />' +
-        '<path pathLength="100" class="arc-mid" d="M 198 242 L 186 254 L 181 249 L 166 269 L 156 264 L 138 286 L 122 296" />' +
-        '<path pathLength="100" class="arc-core" d="M 198 242 L 186 254 L 181 249 L 166 269 L 156 264 L 138 286 L 122 296" />' +
-        '<path pathLength="100" class="arc-branch arc-branch-mid" d="M 166 269 L 173 284 L 164 295 M 156 264 L 142 259 L 130 271" />' +
-        '<path pathLength="100" class="arc-branch arc-branch-core" d="M 166 269 L 173 284 L 164 295 M 156 264 L 142 259 L 130 271" />' +
-        '</symbol></defs>';
-      host.appendChild(wrapper);
-    }
-
     /**
      * Build a shared catalog card element used across both the main catalog
      * grid and the completed series shelf for consistent styling.
      */
     function createCatalogCardElement(anime, stats) {
-      _ensureCardArcsSymbol();
       const card = document.createElement('div');
       card.className = 'ash-card anime-card cursor-pointer flex flex-col group';
       card.onclick = () => openSeriesDetail(anime.id);
@@ -215,12 +185,11 @@
       card.innerHTML = `
         <div class="ash-card-poster aspect-[2/3] relative rounded-xl overflow-hidden">
           <img src="${escapeHtmlStr(posterSrc)}" data-fallback-src="${escapeHtmlStr(fallbackSvg)}" alt="${escapeHtmlStr(anime.title)}" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]" onerror="if(!this.dataset.fb&&this.dataset.fallbackSrc){this.dataset.fb='1';this.src=this.dataset.fallbackSrc;}else{this.onerror=null;this.style.visibility='hidden';}">
-          <svg class="alcheire-card-arcs" viewBox="0 0 200 300" preserveAspectRatio="none" aria-hidden="true"><use href="#alcheireCardArcsSymbol"></use></svg>
           ${topLeftTagHtml}
           <div class="absolute top-2 right-2">
             <span class="text-[10px] font-semibold text-amber-300 bg-black/65 backdrop-blur-sm px-1.5 py-0.5 rounded">★ ${escapeHtmlStr(anime.rating || '8.0')}</span>
           </div>
-          <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent pt-8 pb-2.5 px-2.5 flex items-end justify-between gap-1.5">
+          <div class="absolute inset-x-0 bottom-0 min-h-[28%] bg-gradient-to-t from-black/85 via-black/40 to-transparent pt-10 pb-2.5 px-2.5 flex items-end justify-between gap-1.5">
             <div class="min-w-0 truncate">${completionBadge}</div>
             <div class="flex items-center gap-1 shrink-0">${archiveActionHtml}${quickPlayBtnHtml}</div>
           </div>
@@ -937,7 +906,9 @@
         const maxV = Math.max(1, sorted[0][1]);
         el.innerHTML = sorted.map(([label, val]) => {
           const pct = Math.max(8, Math.round((val / maxV) * 100));
-          const dispLbl = (localizeLabel && typeof translateUiText === 'function') ? translateUiText(label) : label;
+          const dispLbl = localizeLabel
+            ? (typeof translateGenreLabel === 'function' ? translateGenreLabel(label) : (typeof translateUiText === 'function' ? translateUiText(label) : label))
+            : label;
           return `
             <div class="space-y-1">
               <div class="flex items-center justify-between text-[11px]">
@@ -1423,7 +1394,7 @@
                 <div class="font-bold text-white truncate" title="${escapeHtmlStr(r.title)}">${escapeHtmlStr(r.title)}</div>
                 <div class="text-[10px] text-zinc-400">${escapeHtmlStr(t('catalog.rec_card_meta', { year: r.year || '—', eps: r.episodes || '?', score: r.score || '—' }))}</div>
                 <div class="text-[10px] text-accent truncate">${escapeHtmlStr(r.reasonTitle ? t('catalog.rec_reason_short', { title: r.reasonTitle }) : '')}</div>
-                <div class="flex flex-wrap gap-1 pt-0.5">${(r.genres || []).slice(0, 3).map(g => `<span class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[9px]">${escapeHtmlStr(g)}</span>`).join('')}</div>
+                <div class="flex flex-wrap gap-1 pt-0.5">${(r.genres || []).slice(0, 3).map(g => `<span class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[9px]">${escapeHtmlStr(typeof translateGenreLabel === 'function' ? translateGenreLabel(g) : g)}</span>`).join('')}</div>
               </div>
             </div>
             <div class="flex flex-col items-end gap-1.5 shrink-0">
@@ -1663,7 +1634,7 @@
                 ${metaParts ? `<div class="text-[10px] text-zinc-400 truncate">${escapeHtmlStr(metaParts)}</div>` : ''}
                 <div class="flex flex-wrap gap-1 pt-0.5">
                   ${inLib ? `<span class="px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-800/60 text-emerald-300 text-[9px] font-semibold">${escapeHtmlStr(t('watchlist.in_library_tag'))}</span>` : ''}
-                  ${(item.genres || []).slice(0, 2).map(g => `<span class="px-1.5 py-0.5 rounded bg-zinc-800/90 text-zinc-400 text-[9px]">${escapeHtmlStr(g)}</span>`).join('')}
+                  ${(item.genres || []).slice(0, 2).map(g => `<span class="px-1.5 py-0.5 rounded bg-zinc-800/90 text-zinc-400 text-[9px]">${escapeHtmlStr(typeof translateGenreLabel === 'function' ? translateGenreLabel(g) : g)}</span>`).join('')}
                 </div>
               </div>
             </div>
@@ -1971,7 +1942,7 @@
                 <div class="flex flex-wrap items-center gap-1">
                   <span class="px-1.5 py-0.5 rounded border text-[9px] font-semibold ${pInfo.cls}">${pInfo.label}</span>
                   ${matchedLib ? `<span class="px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-800/70 text-emerald-300 text-[9px] font-semibold">${escapeHtmlStr(t('watchlist.in_library_check'))}</span>` : ''}
-                  ${(item.genres || []).slice(0, 3).map(g => `<span class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400 text-[9px]">${escapeHtmlStr(g)}</span>`).join('')}
+                  ${(item.genres || []).slice(0, 3).map(g => `<span class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400 text-[9px]">${escapeHtmlStr(typeof translateGenreLabel === 'function' ? translateGenreLabel(g) : g)}</span>`).join('')}
                 </div>
               </div>
             </div>
@@ -2680,7 +2651,7 @@
       const genreEl = document.getElementById('seriesHeroGenres');
       if (genreEl) {
         const genres = Array.isArray(anime.genres) ? anime.genres : [];
-        genreEl.innerHTML = genres.map(g => `<span class="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-zinc-300 text-[11px]">${escapeHtmlStr(translateUiText(g))}</span>`).join('');
+        genreEl.innerHTML = genres.map(g => `<span class="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-zinc-300 text-[11px]">${escapeHtmlStr(typeof translateGenreLabel === 'function' ? translateGenreLabel(g) : translateUiText(g))}</span>`).join('');
       }
 
       const synEl = document.getElementById('seriesHeroSynopsis');
@@ -2843,8 +2814,6 @@
           parts.push(t('series.missing_sequels_part', { list: missingSequels.join(', ') }));
         }
         txtEl.textContent = parts.join(' • ');
-        const dlBtn = document.getElementById('seriesDownloadMissingBtn');
-        if (dlBtn) dlBtn.classList.toggle('hidden', missingItems.length === 0 && missingSequels.length === 0);
         banner.classList.remove('hidden');
         dismissedBar.classList.add('hidden');
       } else if (hasMissingAny && dismissed) {

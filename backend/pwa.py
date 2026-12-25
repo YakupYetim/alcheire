@@ -545,6 +545,11 @@ async function networkFirstWithTimeout(request, cacheName, timeoutMs, isShell) {
     if (isShell) fetchOpts.cache = 'no-cache';
     const networkResp = await fetch(request.url, fetchOpts);
     if (timer) clearTimeout(timer);
+    if (networkResp && networkResp.status === 401) {
+      caches.delete(API_CACHE).catch(() => {});
+      caches.delete(POSTER_CACHE).catch(() => {});
+      return networkResp;
+    }
     if (networkResp && networkResp.ok && networkResp.status === 200) {
       cache.put(request, networkResp.clone()).catch(() => {});
       if (isShell && request.mode === 'navigate') {
@@ -579,6 +584,7 @@ self.addEventListener('fetch', (event) => {
     pathname.startsWith('/api/anilist/') ||
     pathname.startsWith('/api/system/') ||
     pathname.startsWith('/api/server/') ||
+    pathname.startsWith('/api/lan-auth/') ||
     pathname === '/api/library-config' ||
     pathname === '/api/health' ||
     pathname === '/api/network-info' ||
@@ -593,6 +599,11 @@ self.addEventListener('fetch', (event) => {
         const cached = await cache.match(req);
         const fetchPromise = fetch(req.url, { credentials: 'same-origin' })
           .then((resp) => {
+            if (resp && resp.status === 401) {
+              caches.delete(POSTER_CACHE).catch(() => {});
+              caches.delete(API_CACHE).catch(() => {});
+              return resp;
+            }
             if (resp && resp.ok && resp.status === 200) {
               cache.put(req, resp.clone())
                 .then(() => trimCache(POSTER_CACHE, 200))
@@ -627,7 +638,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       networkFirstWithTimeout(req, API_CACHE, 3500, false).catch(() => {
         if (isSubtitleReq) {
-          return new Response('WEBVTT\n\n', {
+          return new Response('WEBVTT\\n\\n', {
             status: 503,
             headers: { 'Content-Type': 'text/vtt; charset=utf-8' },
           });

@@ -21,6 +21,7 @@ from backend.config import (
     AI_EXCLUDED_MODEL_TOKENS,
     DEFAULT_LIBRARY_ROOT,
     MAX_POSTER_DOWNLOAD_BYTES,
+    MAX_SUBTITLE_BYTES,
     SERVER_VERSION,
     _anilist_account_cache_lock,
     _aniskip_cache_lock,
@@ -38,7 +39,7 @@ from backend.config import (
     safe_os_replace,
 )
 from backend.library import MediaLibraryService, convert_ass_to_vtt, discover_episode_subtitles
-from backend.security import _is_valid_image_bytes, _validate_public_http_url, safe_urlopen
+from backend.security import _detect_image_ext, _is_valid_image_bytes, _validate_public_http_url, is_path_within, safe_urlopen
 
 logger = logging.getLogger(__name__)
 
@@ -141,16 +142,17 @@ class AniListService:
             )
             with safe_urlopen(req, timeout=12, field_name="posterUrl") as resp:
                 img_bytes = _read_bounded(resp, MAX_POSTER_DOWNLOAD_BYTES, "poster image")
-            if not _is_valid_image_bytes(img_bytes):
+            img_ext = _detect_image_ext(img_bytes)
+            if not img_ext:
                 return None
             os.makedirs(posters_dir, exist_ok=True)
-            dest_path = os.path.join(posters_dir, f"{safe_slug}.jpg")
+            dest_path = os.path.join(posters_dir, f"{safe_slug}.{img_ext}")
             tmp_path = f"{dest_path}.tmp.{os.getpid()}.{threading.get_ident()}"
             try:
                 with open(tmp_path, "wb") as fh:
                     fh.write(img_bytes)
                 safe_os_replace(tmp_path, dest_path)
-                return f"/api/posters/{safe_slug}.jpg"
+                return f"/api/posters/{safe_slug}.{img_ext}"
             finally:
                 if os.path.exists(tmp_path):
                     try:
@@ -1696,9 +1698,15 @@ class AniSkipService:
                 "source": "aniskip-cache",
             }
 
+        try:
+            ep_len_f = float(episode_length or 0)
+        except (TypeError, ValueError):
+            ep_len_f = 0.0
+        if not math.isfinite(ep_len_f) or ep_len_f < 0:
+            ep_len_f = 0.0
         qs = (
             f"types[]=op&types[]=ed&types[]=mixed-op&types[]=mixed-ed"
-            f"&episodeLength={int(max(0, round(float(episode_length or 0))))}"
+            f"&episodeLength={int(max(0, round(ep_len_f)))}"
         )
         url = f"{cls.BASE_URL}/{int(mal_id)}/{ep_num}?{qs}"
         req = urllib.request.Request(
@@ -2182,17 +2190,14 @@ class AnimeNewsService:
             "SADECE geçerli JSON döndür:\n"
             '{"translations": [{"id": "haber_id", "titleTr": "Türkçe haber başlığı", "summaryTr": "1-2 cümlelik net Türkçe haber özeti"}]}'
         )
-        try:
-            raw_text, used_model = GeminiAIService._call_gemini(
-                "news_translate",
-                [{"role": "user", "parts": [{"text": json.dumps({"items": targets}, ensure_ascii=False)}]}],
-                system_prompt=system_prompt,
-                temperature=0.35,
-                max_tokens=2400,
-                timeout=22,
-            )
-        except _MissingGeminiKeyError as exc:
-            return {"status": "error", "errorCode": "MISSING_API_KEY", "error": str(exc)}
+        raw_text, used_model = GeminiAIService._call_gemini(
+            "news_translate",
+            [{"role": "user", "parts": [{"text": json.dumps({"items": targets}, ensure_ascii=False)}]}],
+            system_prompt=system_prompt,
+            temperature=0.35,
+            max_tokens=2400,
+            timeout=22,
+        )
         parsed = GeminiAIService._extract_json(raw_text)
         out_list = parsed.get("translations") if isinstance(parsed, dict) else None
         if not isinstance(out_list, list):
@@ -2874,16 +2879,13 @@ class GeminiAIService:
             "SADECE geçerli JSON döndür:\n"
             f'{{"summary": "1-2 cümle Türkçe özet", "recommendations": [{{"title": "Anime Adı", "inLibrary": true, "localId": "varsa kütüphanedeki id yoksa boş", "matchScore": 94, "genres": ["Tür1", "Tür2"], "reason": "{reason_hint}", "searchQuery": "Arama için İngilizce veya Romaji ad"}}]}}'
         )
-        try:
-            raw_text, used_model = cls._call_gemini(
-                "recommend",
-                [{"role": "user", "parts": [{"text": json.dumps(prompt_data, ensure_ascii=False)}]}],
-                system_prompt=system_prompt,
-                temperature=0.55,
-                max_tokens=2200,
-            )
-        except _MissingGeminiKeyError as exc:
-            return {"status": "error", "errorCode": "MISSING_API_KEY", "error": str(exc)}
+        raw_text, used_model = cls._call_gemini(
+            "recommend",
+            [{"role": "user", "parts": [{"text": json.dumps(prompt_data, ensure_ascii=False)}]}],
+            system_prompt=system_prompt,
+            temperature=0.55,
+            max_tokens=2200,
+        )
         parsed = cls._extract_json(raw_text)
         if not isinstance(parsed, dict):
             raise ValueError("Öneri çıktısı beklenen biçimde değil")
@@ -2896,13 +2898,19 @@ class GeminiAIService:
             lid = str(rec.get("localId") or "").strip()
             title = str(rec.get("title") or "").strip()
             matched = animes_by_slug.get(lid) or animes_by_id.get(lid) or by_title_low.get(title.lower())
+            raw_score = rec.get("matchScore")
+            try:
+                score_str = str(raw_score).replace("%", "").strip() if raw_score is not None else "85"
+                parsed_score = int(round(float(score_str))) if score_str else 85
+            except (TypeError, ValueError):
+                parsed_score = 85
             enriched_recs.append({
                 "title": matched.get("title") if matched else title,
                 "inLibrary": bool(matched),
                 "localId": matched.get("id") if matched else "",
                 "coverImage": matched.get("coverImage") if matched else "",
                 "filesPurged": bool(matched.get("filesPurged")) if matched else False,
-                "matchScore": max(1, min(100, int(rec.get("matchScore") or 85))),
+                "matchScore": max(1, min(100, parsed_score)),
                 "genres": [str(g) for g in (rec.get("genres") or (matched.get("genres") if matched else []) or [])[:4]],
                 "reason": str(rec.get("reason") or "").strip(),
                 "searchQuery": str(rec.get("searchQuery") or title).strip(),
@@ -2957,16 +2965,13 @@ class GeminiAIService:
             "SADECE geçerli JSON döndür:\n"
             '{"archetype": "Kısa çekici arketip adı", "headline": "1-2 cümle vurucu özet", "strengths": ["Güçlü eğilim 1", "Eğilim 2", "Eğilim 3"], "blindSpots": ["Az keşfedilen tür/tema önerisi 1", "Öneri 2"], "nextStepAdvice": "Kütüphaneden veya dışarıdan somut bir sonraki adım tavsiyesi"}'
         )
-        try:
-            raw_text, used_model = cls._call_gemini(
-                "taste",
-                [{"role": "user", "parts": [{"text": json.dumps(summary_payload, ensure_ascii=False)}]}],
-                system_prompt=system_prompt,
-                temperature=0.65,
-                max_tokens=1200,
-            )
-        except _MissingGeminiKeyError as exc:
-            return {"status": "error", "errorCode": "MISSING_API_KEY", "error": str(exc)}
+        raw_text, used_model = cls._call_gemini(
+            "taste",
+            [{"role": "user", "parts": [{"text": json.dumps(summary_payload, ensure_ascii=False)}]}],
+            system_prompt=system_prompt,
+            temperature=0.65,
+            max_tokens=1200,
+        )
         parsed = cls._extract_json(raw_text)
         if not isinstance(parsed, dict):
             raise ValueError("Zevk analizi JSON çıktısı beklenmedik biçimde")
@@ -3049,16 +3054,13 @@ class GeminiAIService:
             "oncekiBolumler": prior_eps[-24:],
             "kullaniciNotlari": prior_notes,
         }
-        try:
-            recap_text, used_model = cls._call_gemini(
-                "recap",
-                [{"role": "user", "parts": [{"text": json.dumps(payload, ensure_ascii=False)}]}],
-                system_prompt=system_prompt,
-                temperature=0.4,
-                max_tokens=900,
-            )
-        except _MissingGeminiKeyError as exc:
-            return {"status": "error", "errorCode": "MISSING_API_KEY", "error": str(exc)}
+        recap_text, used_model = cls._call_gemini(
+            "recap",
+            [{"role": "user", "parts": [{"text": json.dumps(payload, ensure_ascii=False)}]}],
+            system_prompt=system_prompt,
+            temperature=0.4,
+            max_tokens=900,
+        )
         return {
             "status": "ok",
             "model": used_model,
@@ -3262,16 +3264,13 @@ class GeminiAIService:
             user_parts.append({"inlineData": {"mimeType": img_mime, "data": img_b64}})
         contents.append({"role": "user", "parts": user_parts})
 
-        try:
-            reply_text, used_model = cls._call_gemini(
-                "chat",
-                contents,
-                system_prompt=system_prompt,
-                temperature=0.55,
-                max_tokens=1400,
-            )
-        except _MissingGeminiKeyError as exc:
-            return {"status": "error", "errorCode": "MISSING_API_KEY", "error": str(exc)}
+        reply_text, used_model = cls._call_gemini(
+            "chat",
+            contents,
+            system_prompt=system_prompt,
+            temperature=0.55,
+            max_tokens=1400,
+        )
         return {"status": "ok", "model": used_model, "reply": reply_text}
 
     @staticmethod
@@ -3350,12 +3349,14 @@ class GeminiAIService:
 
         lib_root = os.path.realpath(library_service.library_root)
         src_path = os.path.realpath(os.path.join(lib_root, rel_sub))
-        if not (src_path == lib_root or src_path.startswith(lib_root + os.sep)) or not os.path.isfile(src_path):
+        if not is_path_within(src_path, lib_root) or not os.path.isfile(src_path):
             raise ValueError("Kaynak altyazı dosyası kütüphane içinde bulunamadı")
+        if os.path.getsize(src_path) > MAX_SUBTITLE_BYTES:
+            raise ValueError(f"Altyazı dosyası çok büyük (> {MAX_SUBTITLE_BYTES // (1024 * 1024)} MB)")
 
         video_path = episode.get("videoPath") or ""
         video_real = os.path.realpath(video_path) if video_path else src_path
-        if not (video_real == lib_root or video_real.startswith(lib_root + os.sep)):
+        if not is_path_within(video_real, lib_root):
             raise ValueError("Geçersiz video dosya yolu")
 
         with open(src_path, "r", encoding="utf-8", errors="replace") as f:
@@ -3393,17 +3394,14 @@ class GeminiAIService:
 
         for batch in batches:
             batch_in = [{"id": cid, "t": txt} for cid, _, txt in batch]
-            try:
-                raw_out, used_model = cls._call_gemini(
-                    "subtitle",
-                    [{"role": "user", "parts": [{"text": json.dumps(batch_in, ensure_ascii=False)}]}],
-                    system_prompt=system_prompt,
-                    temperature=0.25,
-                    max_tokens=8192,
-                    timeout=45,
-                )
-            except _MissingGeminiKeyError as exc:
-                return {"status": "error", "errorCode": "MISSING_API_KEY", "error": str(exc)}
+            raw_out, used_model = cls._call_gemini(
+                "subtitle",
+                [{"role": "user", "parts": [{"text": json.dumps(batch_in, ensure_ascii=False)}]}],
+                system_prompt=system_prompt,
+                temperature=0.25,
+                max_tokens=8192,
+                timeout=45,
+            )
             last_model = used_model
             parsed = cls._extract_json(raw_out)
             if isinstance(parsed, dict) and isinstance(parsed.get("cues"), list):
@@ -3546,16 +3544,13 @@ class GeminiAIService:
                 "targetLanguage": target_name,
                 "sourceSynopsis": src_candidate,
             }
-            try:
-                raw_out, used_model = cls._call_gemini(
-                    "chat",
-                    [{"role": "user", "parts": [{"text": json.dumps(prompt_payload, ensure_ascii=False)}]}],
-                    system_prompt=sys_prompt,
-                    temperature=0.3,
-                    max_tokens=500,
-                )
-            except _MissingGeminiKeyError as exc:
-                return {"status": "error", "errorCode": "MISSING_API_KEY", "error": str(exc)}
+            raw_out, used_model = cls._call_gemini(
+                "chat",
+                [{"role": "user", "parts": [{"text": json.dumps(prompt_payload, ensure_ascii=False)}]}],
+                system_prompt=sys_prompt,
+                temperature=0.3,
+                max_tokens=500,
+            )
             result_text = str(raw_out or "").strip()
             if not result_text:
                 raise RuntimeError("AI boş özet döndürdü")

@@ -140,6 +140,31 @@
     .ash-watch-tabs-fade {
       background: linear-gradient(to left, #141417 28%, transparent);
     }
+    .ash-tabs-edge-fade {
+      background: linear-gradient(to left, #09090b 28%, transparent);
+    }
+    .ash-toolbar-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #e4e4e7;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+    .ash-toolbar-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+    }
+    .ash-img-shimmer {
+      position: relative;
+      background-color: #18181b;
+      background-image: linear-gradient(110deg, rgba(255, 255, 255, 0.02) 8%, rgba(255, 255, 255, 0.09) 18%, rgba(255, 255, 255, 0.02) 33%);
+      background-size: 200% 100%;
+      animation: ashShimmerWave 1.35s linear infinite;
+    }
+    @keyframes ashShimmerWave {
+      0% { background-position: 100% 0; }
+      100% { background-position: -100% 0; }
+    }
     .ash-ico {
       display: inline-block;
       width: 1em;
@@ -520,7 +545,9 @@
       .ash-card-poster,
       .ash-btn-primary,
       .ash-btn-secondary,
-      .alcheire-wordmark-img {
+      .alcheire-wordmark-img,
+      .ash-img-shimmer {
+        animation: none !important;
         transition: none !important;
       }
     }
@@ -780,7 +807,8 @@
       #subtitlePopover,
       #capturePopover,
       #toolsPopover,
-      #playerSettingsPopover {
+      #playerSettingsPopover,
+      #playerBarOverflowPopover {
         max-height: calc(100vh - 5.5rem) !important;
       }
       #playerControls {
@@ -795,16 +823,57 @@
     #playerContainer.ash-force-landscape #toolsPopover,
     #playerContainer.ash-force-landscape-reverse #toolsPopover,
     #playerContainer.ash-force-landscape #playerSettingsPopover,
-    #playerContainer.ash-force-landscape-reverse #playerSettingsPopover {
+    #playerContainer.ash-force-landscape-reverse #playerSettingsPopover,
+    #playerContainer.ash-force-landscape #playerBarOverflowPopover,
+    #playerContainer.ash-force-landscape-reverse #playerBarOverflowPopover {
       max-height: calc(100vw - 5rem) !important;
     }
-    .ash-bar-item-hidden {
+    /* Mobile top-layer portal backdrop & fixed bottom-sheet positioning (escapes container-type & isolation) */
+    #playerPopoverBackdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 88;
+      background: rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(2px);
+    }
+    .ash-popover-portaled {
+      position: fixed !important;
+      left: 0.75rem !important;
+      right: 0.75rem !important;
+      bottom: max(4.75rem, calc(env(safe-area-inset-bottom, 0px) + 4.25rem)) !important;
+      top: auto !important;
+      width: auto !important;
+      max-width: calc(100vw - 1.5rem) !important;
+      max-height: min(72dvh, calc(100dvh - 6.5rem)) !important;
+      z-index: 95 !important;
+      margin: 0 !important;
+    }
+    .ash-bar-item-hidden,
+    .ash-bar-overflowed {
       display: none !important;
     }
     /* Size-aware player control bar layout based on player width (not viewport width) */
     #playerControls {
       container-name: ashcontrols;
       container-type: inline-size;
+    }
+    #playerControlsRow {
+      flex-wrap: nowrap;
+      min-width: 0;
+      gap: 0.25rem;
+    }
+    #playerControlsLeftGroup,
+    #playerControlsRightGroup {
+      width: auto;
+      min-width: 0;
+      flex-shrink: 0;
+    }
+    #playerControlsLeftGroup {
+      justify-content: flex-start;
+    }
+    #playerControlsRightGroup {
+      margin-inline-start: auto;
+      justify-content: flex-end;
     }
     .ash-ctrl-wide-label {
       display: none;
@@ -814,31 +883,64 @@
     }
     @container ashcontrols (min-width: 680px) {
       #playerControlsRow {
-        flex-wrap: nowrap;
         gap: 0.35rem;
-      }
-      #playerControlsLeftGroup,
-      #playerControlsRightGroup {
-        width: auto;
-        flex-shrink: 0;
-      }
-      #playerControlsRightGroup {
-        margin-inline-start: auto;
-        justify-content: flex-end;
       }
     }
     @container ashcontrols (min-width: 840px) {
-      #volumeSlider {
+      #playerControls:not(.ash-bar-compact) #volumeSlider {
         display: inline-block;
         width: 3.5rem;
       }
     }
     @container ashcontrols (min-width: 1060px) {
-      .ash-ctrl-wide-label {
+      #playerControls:not(.ash-bar-compact) .ash-ctrl-wide-label {
         display: inline;
       }
-      #volumeSlider {
+      #playerControls:not(.ash-bar-compact) #volumeSlider {
         width: 4rem;
+      }
+    }
+    /* Compact mode triggered automatically before overflowing buttons on desktop */
+    #playerControls.ash-bar-compact #playerControlsRow {
+      gap: 0.15rem;
+    }
+    #playerControls.ash-bar-compact #playerControlsLeftGroup,
+    #playerControls.ash-bar-compact #playerControlsRightGroup {
+      gap: 0.125rem;
+    }
+    #playerControls.ash-bar-compact button {
+      padding-left: 0.25rem;
+      padding-right: 0.25rem;
+    }
+    #playerControls.ash-bar-compact .ash-ctrl-wide-label,
+    #playerControls.ash-bar-compact #volumeSlider {
+      display: none !important;
+    }
+    /* Strict compact mobile primary bar (< 640px): Play, -10/+10, Time, Settings, Overflow, Fullscreen */
+    @media (max-width: 639px) {
+      #playerControls #prevEpBtn,
+      #playerControls #nextEpBtn,
+      #playerControls #muteBtn,
+      #playerControls #volumeSlider,
+      #playerControls #skipOpeningBtn,
+      #playerControls #speedSelectWrap,
+      #playerControls #subtitleMenuWrap,
+      #playerControls #captureMenuWrap,
+      #playerControls #toolsMenuWrap,
+      #playerControls #screenLockBtn,
+      #playerControls #rotateScreenBtn,
+      #playerControls #theaterBtn {
+        display: none !important;
+      }
+      #playerControls {
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+        padding-top: 0.35rem;
+        padding-bottom: 0.35rem;
+      }
+      #playerControls #timeDisplay {
+        font-size: 10px;
+        margin-left: 0.25rem;
       }
     }
     /* Sinematik Player Container & Playlist Polish */
@@ -847,6 +949,9 @@
       background-color: #000000;
       border: none;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.07);
+    }
+    #playerContainer.ash-popover-open {
+      z-index: 45;
     }
     #playerContainer:fullscreen,
     #playerContainer:-webkit-full-screen {
@@ -1289,9 +1394,27 @@
       box-shadow: none !important;
       color: #fcd34d !important;
     }
-    html[data-site-theme="crimson-alchemy"] #watchPersonalRatingSelect option {
+    html[data-site-theme="crimson-alchemy"] select option,
+    html[data-site-theme="crimson-alchemy"] select optgroup {
       background-color: #130d11 !important;
       color: #f4eff1 !important;
+    }
+    html[data-site-theme="crimson-alchemy"] .ash-toolbar-btn {
+      background: #1a1116 !important;
+      border: 1px solid #3b1820 !important;
+      color: #f4eff1 !important;
+    }
+    html[data-site-theme="crimson-alchemy"] .ash-toolbar-btn:hover {
+      background: #28141c !important;
+      border-color: #dc2626 !important;
+      color: #fda4af !important;
+    }
+    html[data-site-theme="crimson-alchemy"] .ash-img-shimmer {
+      background-color: #1a1015 !important;
+      background-image: linear-gradient(110deg, rgba(220, 38, 38, 0.03) 8%, rgba(239, 68, 68, 0.14) 18%, rgba(220, 38, 38, 0.03) 33%) !important;
+    }
+    html[data-site-theme="crimson-alchemy"] .ash-tabs-edge-fade {
+      background: linear-gradient(to left, #09070a 28%, transparent) !important;
     }
     html[data-site-theme="crimson-alchemy"] input:not([type="range"]):not([type="checkbox"]):focus,
     html[data-site-theme="crimson-alchemy"] select:not(#watchPersonalRatingSelect):focus,
@@ -1332,10 +1455,14 @@
     html[data-site-theme="crimson-alchemy"] .rounded-full {
       border-radius: 2px !important;
     }
-    /* Preserve circular shape ONLY for tiny status indicators, timeline dots, and loading/charge halos */
+    /* Preserve circular shape for center play button, spinners, round icon/avatar badges, and dots */
+    html[data-site-theme="crimson-alchemy"] #centerPlayIcon,
     html[data-site-theme="crimson-alchemy"] #serverStatusDot,
     html[data-site-theme="crimson-alchemy"] .scrub-marker-dot,
     html[data-site-theme="crimson-alchemy"] .alcheire-keep-round,
+    html[data-site-theme="crimson-alchemy"] .ash-card-quickplay,
+    html[data-site-theme="crimson-alchemy"] .animate-spin,
+    html[data-site-theme="crimson-alchemy"] [class*="animate-spin"],
     html[data-site-theme="crimson-alchemy"] span.w-1\.5.h-1\.5.rounded-full,
     html[data-site-theme="crimson-alchemy"] span.w-2.h-2.rounded-full,
     html[data-site-theme="crimson-alchemy"] div.w-2.h-2.rounded-full,
@@ -1370,51 +1497,27 @@
       border: 1px solid #3b1820 !important;
       position: relative;
     }
+    /* Clean Hover-Only Crimson Edge Glow (Zero idle poster obstruction, zero SVG shadow-tree artifacts) */
+    html[data-site-theme="crimson-alchemy"] .ash-card-poster::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+      border-radius: inherit;
+      opacity: 0;
+      box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.78), inset 0 0 18px rgba(220, 38, 38, 0.28);
+      transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
     html[data-site-theme="crimson-alchemy"] .ash-card:hover .ash-card-poster,
     html[data-site-theme="crimson-alchemy"] .anime-card:hover .ash-card-poster {
       border-color: #dc2626 !important;
-      box-shadow: 0 12px 28px rgba(220, 38, 38, 0.22), 0 6px 14px rgba(0, 0, 0, 0.8);
+      box-shadow: 0 12px 28px rgba(220, 38, 38, 0.26), 0 6px 14px rgba(0, 0, 0, 0.8);
     }
-    /* Smooth Enter/Exit Card Hover Electric Arcs (crimson outer + #FFF1F2 core) */
-    .alcheire-card-arcs {
-      display: none;
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 4;
-    }
-    html[data-site-theme="crimson-alchemy"] .alcheire-card-arcs {
-      display: block;
-    }
-    .alcheire-card-arcs path {
-      fill: none;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      stroke-dasharray: 104;
-      stroke-dashoffset: 104;
-      opacity: 0;
-      transition: stroke-dashoffset 260ms cubic-bezier(0.4, 0, 0.2, 1), opacity 260ms ease-out;
-    }
-    .alcheire-card-arcs .arc-branch {
-      transition-delay: 0ms;
-    }
-    .ash-card:hover .alcheire-card-arcs path,
-    .anime-card:hover .alcheire-card-arcs path {
-      stroke-dashoffset: 0;
+    html[data-site-theme="crimson-alchemy"] .ash-card:hover .ash-card-poster::after,
+    html[data-site-theme="crimson-alchemy"] .anime-card:hover .ash-card-poster::after {
       opacity: 1;
-      transition: stroke-dashoffset 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out;
     }
-    .ash-card:hover .alcheire-card-arcs .arc-branch,
-    .anime-card:hover .alcheire-card-arcs .arc-branch {
-      transition-delay: 50ms;
-    }
-    .alcheire-card-arcs .arc-halo { stroke: rgba(220, 38, 38, 0.55); stroke-width: 3.4; }
-    .alcheire-card-arcs .arc-mid { stroke: #ef4444; stroke-width: 1.5; }
-    .alcheire-card-arcs .arc-core { stroke: #fff1f2; stroke-width: 0.7; }
-    .alcheire-card-arcs .arc-branch-mid { stroke: rgba(239, 68, 68, 0.85); stroke-width: 0.95; }
-    .alcheire-card-arcs .arc-branch-core { stroke: rgba(255, 241, 242, 0.9); stroke-width: 0.45; }
 
     html[data-site-theme="crimson-alchemy"] .ash-cinema-tabs {
       border-bottom-color: rgba(220, 38, 38, 0.26) !important;
@@ -1450,7 +1553,8 @@
     html[data-site-theme="crimson-alchemy"] #playerSettingsPopover,
     html[data-site-theme="crimson-alchemy"] #toolsPopover,
     html[data-site-theme="crimson-alchemy"] #subtitlePopover,
-    html[data-site-theme="crimson-alchemy"] #capturePopover {
+    html[data-site-theme="crimson-alchemy"] #capturePopover,
+    html[data-site-theme="crimson-alchemy"] #playerBarOverflowPopover {
       background-color: #130d11 !important;
       border-color: #3b1820 !important;
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(220, 38, 38, 0.14);
@@ -1555,7 +1659,7 @@
       position: fixed;
       left: 0;
       top: 50%;
-      z-index: 60;
+      z-index: 35;
       transform: translateY(-50%) translateX(0);
       will-change: transform, opacity;
       background-color: rgba(18, 20, 26, 0.92);
@@ -1598,18 +1702,26 @@
       top: 0;
       left: 0;
       height: 100%;
-      width: 380px;
-      max-width: 92vw;
+      height: 100dvh;
+      width: min(380px, 92vw);
+      max-width: 100vw;
+      box-sizing: border-box;
+      overflow-x: hidden;
       z-index: 75;
       transform: translateX(-100%);
+      visibility: hidden;
+      pointer-events: none;
       will-change: transform;
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.28s;
       background-color: #101218;
       border-right: 1px solid #27272a;
       box-shadow: 12px 0 40px rgba(0, 0, 0, 0.65);
     }
     #alcheireAiDrawer.is-open {
       transform: translateX(0);
+      visibility: visible;
+      pointer-events: auto;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
     }
     html[data-site-theme="crimson-alchemy"] #alcheireAiDrawerHandle {
       background-color: rgba(19, 13, 17, 0.95) !important;
@@ -1771,13 +1883,15 @@
 
     @media (prefers-reduced-motion: reduce) {
       .alcheire-hero-embers,
-      .alcheire-card-arcs,
       .alcheire-sparks,
       #alcheireArcCanvas,
       #alcheireShockwaveOverlay {
         animation: none !important;
         transition: none !important;
         display: none !important;
+      }
+      html[data-site-theme="crimson-alchemy"] .ash-card-poster::after {
+        transition: none !important;
       }
       .alcheire-logo-stage,
       .alcheire-logo-stage::before,
@@ -1896,15 +2010,15 @@
 
   <!-- TOP HEADER / NAVBAR -->
   <header class="relative sm:sticky sm:top-0 z-40 ash-header">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 lg:py-0 lg:h-16 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 lg:gap-2.5">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-1.5 lg:py-0 lg:h-16 flex flex-wrap lg:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 lg:gap-2.5">
       
       <!-- Brand Logo -->
-      <div id="alcheireBrandWrap" role="button" tabindex="0" aria-label="Alcheire Ana Sayfa" class="order-1 flex items-center gap-2 sm:gap-2.5 cursor-pointer select-none shrink-0 min-h-[42px]" onclick="handleAlcheireBrandClick(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleAlcheireBrandClick(event);}">
+      <div id="alcheireBrandWrap" role="button" tabindex="0" aria-label="Alcheire Ana Sayfa" class="order-1 flex items-center gap-1.5 sm:gap-2.5 cursor-pointer select-none shrink-0 min-h-[36px] sm:min-h-[42px]" onclick="handleAlcheireBrandClick(event)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleAlcheireBrandClick(event);}">
         <span id="alcheireLogoStage" class="alcheire-logo-stage">
-          <img id="alcheireBrandLogoImg" src="assets/logo/alcheire_normal.png?v=20261124v2" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='assets/logo/alcheire_normal.png';}" alt="Alcheire" draggable="false" class="w-10 h-10 sm:w-[42px] sm:h-[42px] object-contain shrink-0 select-none alcheire-logo-img">
+          <img id="alcheireBrandLogoImg" src="assets/logo/alcheire_normal.png?v=20261124v2" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='assets/logo/alcheire_normal.png';}" alt="Alcheire" draggable="false" class="w-8 h-8 sm:w-[42px] sm:h-[42px] object-contain shrink-0 select-none alcheire-logo-img">
           <span class="alcheire-sparks" aria-hidden="true"><i></i><i></i><i></i></span>
         </span>
-        <img id="alcheireBrandWordmarkImg" src="assets/logo/alcheire_wordmark_normal.png?v=20261124v2" onerror="if(!this.dataset.fb &amp;&amp; !String(this.src||'').startsWith('blob:')){this.dataset.fb='1';var c=document.documentElement.getAttribute('data-site-theme')==='crimson-alchemy';this.src=c?'assets/logo/alcheire_wordmark_crimson.png':'assets/logo/alcheire_wordmark_normal.png';}" alt="" aria-hidden="true" draggable="false" class="h-[30px] sm:h-[41px] w-auto object-contain self-center shrink-0 select-none alcheire-wordmark-img">
+        <img id="alcheireBrandWordmarkImg" src="assets/logo/alcheire_wordmark_normal.png?v=20261124v2" onerror="if(!this.dataset.fb &amp;&amp; !String(this.src||'').startsWith('blob:')){this.dataset.fb='1';var c=document.documentElement.getAttribute('data-site-theme')==='crimson-alchemy';this.src=c?'assets/logo/alcheire_wordmark_crimson.png':'assets/logo/alcheire_wordmark_normal.png';}" alt="" aria-hidden="true" draggable="false" class="h-[24px] sm:h-[41px] w-auto object-contain self-center shrink-0 select-none alcheire-wordmark-img">
         <span id="alcheireBrandWordmark" class="sr-only">ALCHEIRE</span>
       </div>
       <script>
@@ -1926,46 +2040,55 @@
         })();
       </script>
 
-      <!-- Mobile Quick Actions (Shown top-right on < md; main navigation sits in bottom bar on mobile) -->
-      <div class="order-2 flex md:hidden items-center gap-1.5 shrink-0">
-        <button id="mobileHeaderAiBtn" type="button" onclick="toggleAlcheireAiDrawer()" class="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-200 hover:text-white bg-white/[0.07] hover:bg-white/[0.12] transition flex items-center gap-1 whitespace-nowrap" title="Alcheire AI Asistan">
+      <!-- Mobile Quick Actions (Compact single-row right strip; secondary tools & language inside overflow menu) -->
+      <div class="order-2 flex md:hidden items-center gap-1 shrink-0 relative">
+        <button id="mobileHeaderAiBtn" type="button" onclick="toggleAlcheireAiDrawer()" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-200 hover:text-white bg-white/[0.07] hover:bg-white/[0.12] transition flex items-center gap-1 whitespace-nowrap" title="Alcheire AI Asistan" data-i18n-title="nav.ai_title">
           <svg class="w-3.5 h-3.5 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path></svg>
-          <span>AI</span>
+          <span data-i18n="nav.ai">AI</span>
         </button>
-        <button id="mobileAppFullscreenBtn" onclick="toggleAppFullscreen()" aria-label="Fullscreen App Mode" class="min-h-[36px] min-w-[36px] px-2 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:text-white hover:bg-zinc-800/60 transition flex items-center justify-center" title="Tam Ekran Uygulama Modu (Adres Çubuğunu Gizle)">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="15 3 21 3 21 9"></polyline>
-            <polyline points="9 21 3 21 3 15"></polyline>
-            <line x1="21" y1="3" x2="14" y2="10"></line>
-            <line x1="3" y1="21" x2="10" y2="14"></line>
-          </svg>
-        </button>
-        <button onclick="openMobileQrModal()" aria-label="Open on phone or tablet" data-i18n-aria-label="nav.mobile_title" class="min-h-[36px] min-w-[36px] px-2 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:text-white hover:bg-zinc-800/60 transition flex items-center justify-center" title="Aynı Wi-Fi Ağındaki Telefon / Tabletten Aç">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
-            <line x1="12" y1="18" x2="12.01" y2="18"></line>
-          </svg>
-        </button>
-        <button onclick="openSettingsModal()" class="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium ash-btn-secondary flex items-center gap-1.5 whitespace-nowrap">
+        <button onclick="openSettingsModal()" aria-label="Ayarlar" data-i18n-aria-label="nav.settings" class="min-h-[34px] px-2 py-1 rounded-lg text-xs font-medium ash-btn-secondary flex items-center gap-1 whitespace-nowrap">
           <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
           <span data-i18n="nav.settings">Ayarlar</span>
         </button>
+        <div id="mobileHeaderMoreWrap" class="relative">
+          <button id="mobileHeaderMoreBtn" type="button" onclick="toggleMobileHeaderOverflowMenu(event)" aria-expanded="false" aria-controls="mobileHeaderOverflowMenu" aria-label="More options" data-i18n-aria-label="nav.more_menu" class="min-h-[34px] min-w-[34px] px-2 py-1 rounded-lg text-xs font-bold text-zinc-200 hover:text-white ash-btn-secondary flex items-center justify-center" title="Diğer Seçenekler" data-i18n-title="nav.more_menu">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
+          </button>
+          <div id="mobileHeaderOverflowMenu" onclick="event.stopPropagation()" class="hidden ash-overflow-menu absolute right-0 top-full mt-2 w-56 rounded-xl p-1.5 z-50 space-y-1 text-left">
+            <button id="mobileAppFullscreenBtn" type="button" onclick="closeMobileHeaderOverflowMenu(); toggleAppFullscreen()" class="w-full min-h-[34px] px-2.5 py-1.5 rounded-lg hover:bg-white/[0.07] text-xs font-medium text-zinc-200 flex items-center gap-2 transition text-left">
+              <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+              <span data-i18n="nav.fullscreen_app">Tam Ekran Modu</span>
+            </button>
+            <button type="button" onclick="closeMobileHeaderOverflowMenu(); openMobileQrModal()" class="w-full min-h-[34px] px-2.5 py-1.5 rounded-lg hover:bg-white/[0.07] text-xs font-medium text-zinc-200 flex items-center gap-2 transition text-left">
+              <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
+              <span data-i18n="nav.mobile_lan_qr">Mobil / LAN QR</span>
+            </button>
+            <div class="pt-1.5 mt-1 border-t border-white/[0.08] px-1.5 pb-1 space-y-1">
+              <div class="text-[10px] font-medium text-zinc-400" data-i18n="nav.language_label">Dil / Language</div>
+              <div id="mobileHeaderLangSwitcher" class="grid grid-cols-3 rounded-lg bg-white/[0.05] border border-white/[0.08] p-0.5 gap-0.5" role="group" aria-label="Language">
+                <button type="button" data-lang-choice="tr" onclick="if(typeof setLanguage==='function') setLanguage('tr'); closeMobileHeaderOverflowMenu();" class="min-h-[28px] px-2 py-1 rounded text-[11px] font-mono transition text-zinc-300 hover:text-white">TR</button>
+                <button type="button" data-lang-choice="en" onclick="if(typeof setLanguage==='function') setLanguage('en'); closeMobileHeaderOverflowMenu();" class="min-h-[28px] px-2 py-1 rounded text-[11px] font-mono transition text-zinc-300 hover:text-white">EN</button>
+                <button type="button" data-lang-choice="de" onclick="if(typeof setLanguage==='function') setLanguage('de'); closeMobileHeaderOverflowMenu();" class="min-h-[28px] px-2 py-1 rounded text-[11px] font-mono transition text-zinc-300 hover:text-white">DE</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Live Search Bar + Ctrl+K Trigger -->
       <div class="order-3 basis-full lg:basis-auto lg:order-2 lg:flex-1 min-w-0 lg:min-w-[175px] max-w-full lg:max-w-[260px] xl:max-w-sm relative flex items-center gap-1.5">
         <div class="relative flex-1 min-w-0">
           <input type="text" id="searchInput" placeholder="Anime ara..." title="İsim, tür veya stüdyoya göre ara" data-i18n-placeholder="nav.search_placeholder" data-i18n-title="nav.search_title"
-            class="w-full min-h-[36px] bg-white/[0.06] text-xs text-zinc-100 placeholder-zinc-500 rounded-full pl-9 pr-14 py-2 border border-transparent focus:outline-none focus:border-white/20 focus:bg-white/[0.09] transition-colors"
+            class="w-full min-h-[34px] sm:min-h-[36px] bg-white/[0.06] text-xs text-zinc-100 placeholder-zinc-500 rounded-full pl-9 pr-3 sm:pr-14 py-1.5 sm:py-2 border border-transparent focus:outline-none focus:border-white/20 focus:bg-white/[0.09] transition-colors"
             oninput="handleSearch(this.value)">
           <svg class="w-3.5 h-3.5 absolute left-3 top-2.5 text-zinc-400 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <button type="button" id="headerCmdKBtn" onclick="if(typeof openCommandPalette==='function') openCommandPalette('all')" title="Global Komut Paleti & Altyazı Replik Arama (Ctrl+K)" data-i18n-title="nav.cmdk_title" class="absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md bg-white/[0.07] hover:bg-white/[0.14] border border-white/[0.1] text-[10px] font-mono text-zinc-300 hover:text-white transition">Ctrl+K</button>
+          <button type="button" id="headerCmdKBtn" onclick="if(typeof openCommandPalette==='function') openCommandPalette('all')" title="Global Komut Paleti & Altyazı Replik Arama (Ctrl+K)" data-i18n-title="nav.cmdk_title" class="hidden sm:inline-flex items-center absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md bg-white/[0.07] hover:bg-white/[0.14] border border-white/[0.1] text-[10px] font-mono text-zinc-300 hover:text-white transition">Ctrl+K</button>
         </div>
       </div>
 
@@ -2235,53 +2358,52 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <button id="favFilterBtn" onclick="toggleFavoriteFilter()" class="min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1 whitespace-nowrap" title="Sadece Favori Animeleri Göster">
+            <button id="favFilterBtn" onclick="toggleFavoriteFilter()" class="ash-toolbar-btn min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 whitespace-nowrap" title="Sadece Favori Animeleri Göster">
               <span id="favFilterIcon">♡</span>
               <span data-i18n="catalog.favorites">Favoriler</span>
             </button>
-            <button onclick="openStatsCollectionsModal()" class="min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1.5 whitespace-nowrap" title="İzleme İstatistikleri ve Özel Koleksiyonlar">
+            <button onclick="openStatsCollectionsModal()" class="ash-toolbar-btn min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap" title="İzleme İstatistikleri ve Özel Koleksiyonlar">
               <span><svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="20" x2="20" y2="20"></line><rect x="5" y="12" width="3" height="8" rx="1"></rect><rect x="10.5" y="7" width="3" height="13" rx="1"></rect><rect x="16" y="4" width="3" height="16" rx="1"></rect></svg></span>
               <span data-i18n="catalog.stats">İstatistik</span>
             </button>
-            <button onclick="openRecommendationsModal()" class="min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/[0.06] transition flex items-center gap-1.5 whitespace-nowrap" title="Kütüphaneden Rastgele Seç veya Öneri Al">
+            <button onclick="openRecommendationsModal()" class="ash-toolbar-btn min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap" title="Kütüphaneden Rastgele Seç veya Öneri Al">
               <span><svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1" fill="currentColor"></circle><circle cx="15.5" cy="8.5" r="1" fill="currentColor"></circle><circle cx="12" cy="12" r="1" fill="currentColor"></circle><circle cx="8.5" cy="15.5" r="1" fill="currentColor"></circle><circle cx="15.5" cy="15.5" r="1" fill="currentColor"></circle></svg></span>
               <span data-i18n="catalog.recommend">Ne İzlesem?</span>
-            </button>
-            <button onclick="scrollToCompletedShelf()" class="min-h-[32px] text-xs text-zinc-400 hover:text-accent transition flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-white/[0.06] whitespace-nowrap">
-              <span data-i18n="catalog.completed">Tamamlananlar</span>
-              <span id="quickCompletedCount" class="text-accent">(0)</span>
             </button>
           </div>
         </div>
 
         <!-- Single-Row Sleek Underline Status Tabs + Compact Selects -->
         <div class="ash-cinema-tabs flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 min-w-0">
-          <div class="flex flex-nowrap items-center gap-4 overflow-x-auto scrollbar-none min-w-0">
-            <div class="flex flex-nowrap items-center gap-5 shrink-0 min-w-0" id="statusFilterBar">
-              <button id="statusTabAll" onclick="setStatusFilter('all', this)" class="status-tab min-h-[34px] py-1.5 text-xs font-bold bg-accent text-white transition flex items-center gap-1.5 whitespace-nowrap" data-status="all">
-                <span data-i18n="catalog.tab_all">Tümü</span>
-                <span id="badgeCountAll" class="text-[10px] px-1.5 py-0.5 bg-white/10 rounded font-medium">0</span>
-              </button>
-              <button id="statusTabActive" onclick="setStatusFilter('active', this)" class="status-tab min-h-[34px] py-1.5 text-xs font-medium text-zinc-400 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap" data-status="active">
-                <span data-i18n="catalog.tab_active">İzleniyor</span>
-                <span id="badgeCountActive" class="text-[10px] px-1.5 py-0.5 bg-white/5 text-zinc-400 rounded font-medium">0</span>
-              </button>
-              <button id="statusTabCompleted" onclick="setStatusFilter('completed', this)" class="status-tab min-h-[34px] py-1.5 text-xs font-medium text-zinc-400 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap" data-status="completed">
-                <span data-i18n="catalog.tab_completed">Tamamlananlar</span>
-                <span id="badgeCountCompleted" class="text-[10px] px-1.5 py-0.5 bg-white/5 text-zinc-400 rounded font-medium">0</span>
+          <div class="relative flex-1 min-w-0">
+            <div class="flex flex-nowrap items-center gap-4 overflow-x-auto pr-8 sm:pr-0 scrollbar-none min-w-0">
+              <div class="flex flex-nowrap items-center gap-5 shrink-0 min-w-0" id="statusFilterBar">
+                <button id="statusTabAll" onclick="setStatusFilter('all', this)" class="status-tab min-h-[34px] py-1.5 text-xs font-bold bg-accent text-white transition flex items-center gap-1.5 whitespace-nowrap" data-status="all">
+                  <span data-i18n="catalog.tab_all">Tümü</span>
+                  <span id="badgeCountAll" class="text-[10px] px-1.5 py-0.5 bg-white/10 rounded font-medium">0</span>
+                </button>
+                <button id="statusTabActive" onclick="setStatusFilter('active', this)" class="status-tab min-h-[34px] py-1.5 text-xs font-medium text-zinc-400 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap" data-status="active">
+                  <span data-i18n="catalog.tab_active">Devam Edenler</span>
+                  <span id="badgeCountActive" class="text-[10px] px-1.5 py-0.5 bg-white/5 text-zinc-400 rounded font-medium">0</span>
+                </button>
+                <button id="statusTabCompleted" onclick="setStatusFilter('completed', this)" class="status-tab min-h-[34px] py-1.5 text-xs font-medium text-zinc-400 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap" data-status="completed">
+                  <span data-i18n="catalog.tab_completed">Tamamlananlar</span>
+                  <span id="badgeCountCompleted" class="text-[10px] px-1.5 py-0.5 bg-white/5 text-zinc-400 rounded font-medium">0</span>
+                </button>
+              </div>
+              <button id="watchlistTabBtn" type="button" onclick="setStatusFilter('watchlist', this)" class="status-tab min-h-[34px] py-1.5 text-xs font-medium text-zinc-400 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap" data-status="watchlist" title="Henüz indirilmemiş animeler için İzlenecekler Listesi">
+                <span data-i18n="catalog.tab_watchlist">İzlenecekler</span>
+                <span id="badgeCountWatchlist" class="text-[10px] px-1.5 py-0.5 bg-white/5 text-zinc-400 rounded font-medium">0</span>
               </button>
             </div>
-            <button id="watchlistTabBtn" type="button" onclick="setStatusFilter('watchlist', this)" class="status-tab min-h-[34px] py-1.5 text-xs font-medium text-zinc-400 hover:text-white transition flex items-center gap-1.5 whitespace-nowrap" data-status="watchlist" title="Henüz indirilmemiş animeler için İzlenecekler Listesi">
-              <span data-i18n="catalog.tab_watchlist">İzlenecekler</span>
-              <span id="badgeCountWatchlist" class="text-[10px] px-1.5 py-0.5 bg-white/5 text-zinc-400 rounded font-medium">0</span>
-            </button>
+            <div class="pointer-events-none sm:hidden absolute right-0 top-0 bottom-0 w-8 ash-tabs-edge-fade" aria-hidden="true"></div>
           </div>
           <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0 min-w-0">
             <select id="collectionFilterSelect" onchange="setCollectionFilter(this.value)" class="min-h-[32px] w-full sm:w-auto max-w-full min-w-0 bg-white/[0.04] text-zinc-300 border border-transparent hover:border-white/10 rounded-lg px-2.5 py-1 text-xs outline-none focus:border-white/20 cursor-pointer" title="Koleksiyona Göre Filtrele">
-              <option value="all" class="bg-[#11131a]" data-i18n="catalog.collection_all">Tüm Koleksiyonlar</option>
+              <option value="all" class="bg-[#11131a]" data-i18n="catalog.collection_all">Koleksiyon: Tümü</option>
             </select>
             <select id="catalogSortSelect" onchange="setCatalogSort(this.value)" class="min-h-[32px] w-full sm:w-auto max-w-full min-w-0 bg-white/[0.04] text-zinc-300 border border-transparent hover:border-white/10 rounded-lg px-2.5 py-1 text-xs outline-none focus:border-white/20 cursor-pointer" title="Sıralama Ölçütü">
-              <option value="default" class="bg-[#11131a]" data-i18n="catalog.sort_default">Sırala: Varsayılan</option>
+              <option value="default" class="bg-[#11131a]" data-i18n="catalog.sort_default">Sıra: Varsayılan</option>
               <option value="last_watched" class="bg-[#11131a]" data-i18n="catalog.sort_last_watched">Son İzlenen</option>
               <option value="personal_rating" class="bg-[#11131a]" data-i18n="catalog.sort_personal_rating">Kişisel Puanım</option>
               <option value="rating" class="bg-[#11131a]" data-i18n="catalog.sort_rating">Genel Puan</option>
@@ -2738,7 +2860,7 @@
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                  <button id="sleepWarningExtendBtn" type="button" onclick="extendSleepTimer(15)" class="min-h-[30px] px-2.5 py-1 rounded-lg ash-btn-secondary text-[11px] font-semibold whitespace-nowrap">+15 dk</button>
+                  <button id="sleepWarningExtendBtn" type="button" onclick="extendSleepTimer(15)" class="min-h-[30px] px-2.5 py-1 rounded-lg ash-btn-secondary text-[11px] font-semibold whitespace-nowrap" data-i18n="player.sleep_extend_15">+15 dk</button>
                   <button id="sleepWarningCancelBtn" type="button" onclick="cancelSleepTimer(true)" class="min-h-[30px] px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-700/70 text-rose-100 text-[11px] font-bold whitespace-nowrap transition">İptal Et</button>
                 </div>
               </div>
@@ -2746,7 +2868,7 @@
 
             <!-- Center Play/Pause Overlay (Tap background toggles controls; tap button toggles play/pause) -->
             <div id="centerPlayOverlay" onclick="handleVideoSurfaceTap(event)" class="absolute inset-0 z-10 flex items-center justify-center rounded-2xl cursor-pointer transition-colors duration-200">
-              <button type="button" id="centerPlayIcon" onclick="handleCenterPlayButtonClick(event)" aria-label="Oynat / Duraklat" class="w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-zinc-900/90 text-white border border-zinc-700 hover:scale-105 transition flex items-center justify-center shadow-lg backdrop-blur-sm pointer-events-auto cursor-pointer">
+              <button type="button" id="centerPlayIcon" onclick="handleCenterPlayButtonClick(event)" aria-label="Oynat / Duraklat" class="alcheire-keep-round w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-zinc-900/90 text-white border border-zinc-700 hover:scale-105 transition flex items-center justify-center shadow-lg backdrop-blur-sm pointer-events-auto cursor-pointer">
                 <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <polygon points="6 4 20 12 6 20 6 4"></polygon>
                 </svg>
@@ -2755,7 +2877,7 @@
 
             <!-- Auto-Advance 3-Second Countdown Overlay -->
             <div id="autoAdvanceOverlay" class="hidden absolute inset-0 z-30 rounded-2xl bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center space-y-4">
-              <div class="w-12 h-12 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-accent">
+              <div class="alcheire-keep-round w-12 h-12 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-accent">
                 <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polygon points="5 4 15 12 5 20 5 4"></polygon>
                   <line x1="19" y1="5" x2="19" y2="19"></line>
@@ -2766,7 +2888,7 @@
                 <p class="text-xs text-zinc-400" id="autoAdvanceTimer">3 saniye içinde başlayacak...</p>
               </div>
               <div class="flex items-center gap-3">
-                <button onclick="executeAutoAdvanceNow()" class="min-h-[36px] px-4 py-2 rounded-lg ash-btn-primary text-xs font-semibold">
+                <button onclick="executeAutoAdvanceNow()" class="min-h-[36px] px-4 py-2 rounded-lg ash-btn-primary text-xs font-semibold" data-i18n="player.play_now">
                   Hemen Oynat
                 </button>
                 <button onclick="cancelAutoAdvance()" class="min-h-[36px] px-4 py-2 rounded-lg ash-btn-secondary text-xs font-medium">
@@ -2842,9 +2964,9 @@
                 </div>
               </div>
 
-              <!-- Controls Buttons Rows (Single sleek row on >=560px player width; balanced 2-row on narrow portrait mobile) -->
-              <div id="playerControlsRow" class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 sm:gap-y-1 text-xs text-zinc-200">
-                <div id="playerControlsLeftGroup" class="flex items-center justify-between gap-1 sm:gap-1 w-full shrink-0">
+              <!-- Controls Buttons Row (Strictly single-row on both mobile and desktop with automatic overflow menu) -->
+              <div id="playerControlsRow" role="toolbar" aria-label="Player controls" class="flex flex-nowrap items-center justify-between gap-x-1.5 sm:gap-x-2 text-xs text-zinc-200 min-w-0">
+                <div id="playerControlsLeftGroup" class="flex items-center gap-0.5 sm:gap-1 shrink-0 min-w-0">
                   <div class="flex items-center gap-0.5 sm:gap-1 shrink-0">
                     <!-- Previous Episode Button -->
                     <button id="prevEpBtn" onclick="playAdjacentEpisode(-1)" aria-label="Previous Episode" data-i18n-aria-label="settings.kb_prev_ep" class="min-h-[32px] sm:min-h-[34px] min-w-[30px] shrink-0 inline-flex items-center justify-center text-zinc-200 hover:text-white font-mono text-[11px] px-1 sm:px-1.5 rounded hover:bg-zinc-800/80 transition whitespace-nowrap" title="Önceki Bölüm (P veya B Tuşu)">
@@ -2894,7 +3016,7 @@
                   <span id="timeDisplay" class="font-mono text-[10px] sm:text-[11px] text-zinc-300 whitespace-nowrap shrink-0 ml-1">00:00 / 00:00</span>
                 </div>
 
-                <div id="playerControlsRightGroup" class="flex items-center justify-between gap-1 sm:gap-1.5 w-full min-w-0">
+                <div id="playerControlsRightGroup" class="flex items-center justify-end gap-0.5 sm:gap-1 shrink-0 min-w-0">
                   <!-- Skip Opening Button (Moved to Settings by default; re-enableable in Ayarlar -> Çubuk) -->
                   <button id="skipOpeningBtn" onclick="skipOpening()" class="ash-bar-item-hidden min-h-[30px] sm:min-h-[32px] inline-flex items-center gap-1 hover:text-white font-mono text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 sm:py-1 rounded bg-zinc-800/80 border border-zinc-700 hover:border-accent text-accent transition whitespace-nowrap shrink-0" title="Opening / İntro Atla (+85sn) [S veya O Tuşu]">
                     <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -3078,10 +3200,10 @@
                             <span id="sleepTimerStatusLabel" class="text-[10px] font-mono text-zinc-400">Kapalı</span>
                           </div>
                           <div class="grid grid-cols-4 gap-1">
-                            <button type="button" data-sleep-min="15" onclick="setSleepTimerMinutes(15)" class="sleep-preset-btn min-h-[28px] py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[10px] font-mono text-zinc-200 transition">15 dk</button>
-                            <button type="button" data-sleep-min="30" onclick="setSleepTimerMinutes(30)" class="sleep-preset-btn min-h-[28px] py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[10px] font-mono text-zinc-200 transition">30 dk</button>
-                            <button type="button" data-sleep-min="45" onclick="setSleepTimerMinutes(45)" class="sleep-preset-btn min-h-[28px] py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[10px] font-mono text-zinc-200 transition">45 dk</button>
-                            <button type="button" data-sleep-min="60" onclick="setSleepTimerMinutes(60)" class="sleep-preset-btn min-h-[28px] py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[10px] font-mono text-zinc-200 transition">60 dk</button>
+                            <button type="button" data-sleep-min="15" onclick="setSleepTimerMinutes(15)" class="sleep-preset-btn min-h-[28px] py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[10px] font-mono text-zinc-200 transition" data-i18n="player.sleep_15m">15 dk</button>
+                            <button type="button" data-sleep-min="30" onclick="setSleepTimerMinutes(30)" class="sleep-preset-btn min-h-[28px] py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[10px] font-mono text-zinc-200 transition" data-i18n="player.sleep_30m">30 dk</button>
+                            <button type="button" data-sleep-min="45" onclick="setSleepTimerMinutes(45)" class="sleep-preset-btn min-h-[28px] py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[10px] font-mono text-zinc-200 transition" data-i18n="player.sleep_45m">45 dk</button>
+                            <button type="button" data-sleep-min="60" onclick="setSleepTimerMinutes(60)" class="sleep-preset-btn min-h-[28px] py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[10px] font-mono text-zinc-200 transition" data-i18n="player.sleep_60m">60 dk</button>
                           </div>
                           <div class="flex items-center gap-1.5">
                             <button id="sleepEndOfEpBtn" type="button" onclick="setSleepTimerEndOfEpisode()" class="flex-1 min-h-[30px] px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 hover:border-zinc-600 text-[11px] font-medium text-zinc-200 transition">
@@ -3519,6 +3641,20 @@
                       </svg>
                     </button>
 
+                    <!-- Automatic Overflow Menu Button (Mobile secondary controls & Desktop overflow when all bar buttons are enabled) -->
+                    <div id="playerBarOverflowWrap" class="ash-bar-item-hidden static sm:relative flex items-center shrink-0">
+                      <button id="playerBarOverflowBtn" type="button" onclick="togglePlayerBarOverflowPopover(event)" aria-expanded="false" aria-controls="playerBarOverflowPopover" aria-label="More player controls" data-i18n-aria-label="player.more_controls" class="min-h-[32px] min-w-[26px] sm:min-h-[34px] sm:min-w-[32px] shrink-0 inline-flex items-center justify-center text-zinc-200 hover:text-white transition rounded hover:bg-zinc-800/80" title="Diğer Oynatıcı Kontrolleri" data-i18n-title="player.more_controls">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
+                      </button>
+                      <div id="playerBarOverflowPopover" onclick="event.stopPropagation()" class="hidden fixed inset-x-3 bottom-[4.5rem] sm:absolute sm:inset-x-auto sm:left-auto sm:right-0 sm:bottom-full sm:mb-2 w-auto sm:w-64 max-w-none sm:max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-6.5rem)] sm:max-h-[70vh] overflow-y-auto rounded-xl bg-[#12141A]/95 border border-zinc-700/80 p-2 shadow-2xl backdrop-blur-md z-[70] space-y-1 text-left">
+                        <div class="flex items-center justify-between border-b border-zinc-800 pb-1 px-1 mb-1">
+                          <span class="text-[11px] font-bold text-white" data-i18n="player.more_controls">Diğer Kontroller</span>
+                          <button type="button" onclick="closePlayerBarOverflowPopover()" aria-label="Kapat" data-i18n-aria-label="cmd.close" class="min-h-[26px] min-w-[26px] inline-flex items-center justify-center text-zinc-400 hover:text-white text-xs rounded hover:bg-zinc-800">✕</button>
+                        </div>
+                        <div id="playerBarOverflowList" class="space-y-0.5"></div>
+                      </div>
+                    </div>
+
                     <!-- Fullscreen Button (Inline SVG so Android never shows missing glyph box) -->
                     <button onclick="toggleFullscreen()" aria-label="Fullscreen" data-i18n-aria-label="settings.kb_fullscreen" class="min-h-[32px] min-w-[26px] sm:min-h-[34px] sm:min-w-[32px] shrink-0 inline-flex items-center justify-center hover:text-white transition rounded hover:bg-zinc-800/80" id="fullscreenBtn" title="Tam Ekran (F)">
                       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -3726,8 +3862,8 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <span class="font-bold text-zinc-200 flex items-center gap-1.5"><svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 3V7a2 2 0 0 1 2-2z"></path><line x1="8" y1="10" x2="16" y2="10"></line><line x1="8" y1="14" x2="13" y2="14"></line></svg> Anime Asistanı <span id="watchAiSpoilerHint" class="text-[10px] font-normal text-zinc-500">(Bulunduğunuz bölüme göre spoylersız)</span></span>
                       <div class="flex flex-wrap items-center gap-1.5">
-                        <button onclick="askQuickAiChat('İzleme sırası ve OVA/film bağlantıları nelerdir?')" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] text-zinc-300">İzleme sırası?</button>
-                        <button onclick="askQuickAiChat('Filler bölümler var mı, hangileri atlanabilir?')" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] text-zinc-300">Filler rehberi?</button>
+                        <button onclick="askQuickAiChat(t('ai.quick_watch_order_prompt'))" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] text-zinc-300" data-i18n="ai.quick_watch_order_lbl">İzleme sırası?</button>
+                        <button onclick="askQuickAiChat(t('ai.quick_filler_prompt'))" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] text-zinc-300" data-i18n="ai.quick_filler_lbl">Filler rehberi?</button>
                         <button onclick="toggleAiAnimeChatPanel(false)" aria-label="Close" data-i18n-aria-label="cmd.close" class="text-zinc-500 hover:text-white px-1">✕</button>
                       </div>
                     </div>
@@ -3758,7 +3894,7 @@
                   <div id="watchRelationsRow" class="flex flex-wrap items-center gap-2"></div>
                   <div id="watchCharactersWrap" class="hidden space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                      <div class="text-xs font-semibold text-zinc-300">Karakterler &amp; Seslendirme (Seiyuu)</div>
+                      <div class="text-xs font-semibold text-zinc-300" data-i18n="watch.characters_title">Karakterler &amp; Seslendirme (Seiyuu)</div>
                       <div class="flex items-center gap-1 shrink-0">
                         <button type="button" onclick="scrollWatchCharacters(-320)" aria-label="Karakterleri sola kaydır" class="w-7 h-7 rounded-lg ash-btn-secondary text-xs font-bold flex items-center justify-center">‹</button>
                         <button type="button" onclick="scrollWatchCharacters(320)" aria-label="Karakterleri sağa kaydır" class="w-7 h-7 rounded-lg ash-btn-secondary text-xs font-bold flex items-center justify-center">›</button>
@@ -3941,10 +4077,6 @@
           </h2>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button id="settingsLayoutModeToggleBtn" type="button" onclick="toggleGlobalSettingsLayoutMode()" title="Ayarlar görünüm modunu değiştir (Hibrit / Katmanlı)" class="min-h-[30px] px-2 sm:px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-[11px] font-medium text-zinc-200 flex items-center gap-1.5 transition whitespace-nowrap">
-            <span id="settingsLayoutModeIcon"><svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 3 3 8 12 13 21 8 12 3"></polygon><polyline points="3 13 12 18 21 13"></polyline><polyline points="3 17 12 22 21 17"></polyline></svg></span>
-            <span id="settingsLayoutModeLabel">Görünüm: Hibrit</span>
-          </button>
           <button type="button" onclick="closeSettingsModal()" aria-label="Ayarları kapat" data-i18n-aria-label="settings.close" class="w-8 h-8 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center transition">
             ✕
           </button>
@@ -4493,29 +4625,47 @@
                   </div>
                 </div>
               </div>
-              <!-- SECRET UNLOCKED THEME: KIZIL SİMYA (Hidden until 5s logo transformation is triggered) -->
-              <div id="crimsonAlchemyThemeSection" class="hidden ash-bar-item-hidden space-y-2.5 p-3.5 rounded-xl border border-red-900/50 bg-zinc-950/70">
-                <div class="flex items-center justify-between gap-2">
-                  <label class="block text-xs font-bold text-white"><svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c2.5 3 5 5.6 5 9.5a5 5 0 0 1-10 0c0-2.4 1.2-4.6 2.6-6.2.2 1.6 1 2.7 2.2 3.1-.5-2.2-.3-4.4.2-6.4z"></path></svg> Özel Site Teması</label>
-                  <span class="px-2 py-0.5 rounded bg-red-950/60 border border-red-700/40 text-[10px] font-medium text-red-200">Kızıl Simya Açık</span>
+              <!-- SECRET THEME: KIZIL SİMYA (Shows locked mystery hint until unlocked, then selectable theme cards) -->
+              <div id="crimsonAlchemyThemeSection" class="space-y-2.5 p-3.5 rounded-xl border border-zinc-800 bg-zinc-950/70">
+                <!-- Locked Hint Card (Visible while Crimson Alchemy is still locked) -->
+                <div id="crimsonAlchemyLockedHint" class="flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="alcheire-keep-round w-9 h-9 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-400 shrink-0">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+                    </span>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-xs font-bold text-zinc-200" data-i18n="theme.secret_locked_title">Gizli Tema</span>
+                        <span class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-zinc-400" data-i18n="theme.secret_locked_badge">Kilitli</span>
+                      </div>
+                      <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug" data-i18n="theme.secret_locked_hint">Sol üstteki Alcheire ambleminin sırrını keşfet — imleci üzerinde tutmayı veya basılı tutmayı dene.</p>
+                    </div>
+                  </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button type="button" id="siteThemeBtnNormal" data-site-theme-option="normal" onclick="setSiteTheme('normal')" class="site-theme-btn p-2.5 rounded-xl border border-zinc-800 bg-zinc-900 text-left flex items-center gap-2.5 transition cursor-pointer">
-                    <img src="assets/logo/alcheire_normal.png" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='assets/logo/alcheire_normal.png';}" alt="Alcheire Klasik" class="w-7 h-7 object-contain shrink-0">
-                    <div class="flex-1 min-w-0">
-                      <span class="text-xs font-bold text-white block">Alcheire Klasik</span>
-                      <span class="text-[10px] text-zinc-400 block truncate">Saf monokrom platin &amp; sinematik koyu yüzey</span>
-                    </div>
-                    <span class="site-theme-check hidden ml-auto text-xs font-bold text-accent shrink-0">✓</span>
-                  </button>
-                  <button type="button" id="siteThemeBtnCrimson" data-site-theme-option="crimson-alchemy" onclick="setSiteTheme('crimson-alchemy')" class="site-theme-btn p-2.5 rounded-xl border border-zinc-800 bg-zinc-900 text-left flex items-center gap-2.5 transition cursor-pointer">
-                    <img src="assets/logo/alcheire_crimson.png" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='assets/logo/alcheire_crimson.png';}" alt="Kızıl Simya" class="w-7 h-7 object-contain shrink-0">
-                    <div class="flex-1 min-w-0">
-                      <span class="text-xs font-bold text-white block"><svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c2.5 3 5 5.6 5 9.5a5 5 0 0 1-10 0c0-2.4 1.2-4.6 2.6-6.2.2 1.6 1 2.7 2.2 3.1-.5-2.2-.3-4.4.2-6.4z"></path></svg> Kızıl Simya</span>
-                      <span class="text-[10px] text-zinc-400 block truncate">Obsidyen, kan kızılı &amp; keskin hatlar</span>
-                    </div>
-                    <span class="site-theme-check hidden ml-auto text-xs font-bold text-accent shrink-0">✓</span>
-                  </button>
+                <!-- Unlocked Selectable Theme Cards -->
+                <div id="crimsonAlchemyUnlockedContent" class="hidden space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <label class="block text-xs font-bold text-white"><svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c2.5 3 5 5.6 5 9.5a5 5 0 0 1-10 0c0-2.4 1.2-4.6 2.6-6.2.2 1.6 1 2.7 2.2 3.1-.5-2.2-.3-4.4.2-6.4z"></path></svg> <span data-i18n="theme.special_title">Özel Site Teması</span></label>
+                    <span class="px-2 py-0.5 rounded bg-red-950/60 border border-red-700/40 text-[10px] font-medium text-red-200" data-i18n="theme.crimson_unlocked_badge">Kızıl Simya Açık</span>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button type="button" id="siteThemeBtnNormal" data-site-theme-option="normal" onclick="setSiteTheme('normal')" class="site-theme-btn p-2.5 rounded-xl border border-zinc-800 bg-zinc-900 text-left flex items-center gap-2.5 transition cursor-pointer">
+                      <img src="assets/logo/alcheire_normal.png" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='assets/logo/alcheire_normal.png';}" alt="Alcheire Klasik" class="w-7 h-7 object-contain shrink-0">
+                      <div class="flex-1 min-w-0">
+                        <span class="text-xs font-bold text-white block">Alcheire Klasik</span>
+                        <span class="text-[10px] text-zinc-400 block truncate">Saf monokrom platin &amp; sinematik koyu yüzey</span>
+                      </div>
+                      <span class="site-theme-check hidden ml-auto text-xs font-bold text-accent shrink-0">✓</span>
+                    </button>
+                    <button type="button" id="siteThemeBtnCrimson" data-site-theme-option="crimson-alchemy" onclick="setSiteTheme('crimson-alchemy')" class="site-theme-btn p-2.5 rounded-xl border border-zinc-800 bg-zinc-900 text-left flex items-center gap-2.5 transition cursor-pointer">
+                      <img src="assets/logo/alcheire_crimson.png" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='assets/logo/alcheire_crimson.png';}" alt="Kızıl Simya" class="w-7 h-7 object-contain shrink-0">
+                      <div class="flex-1 min-w-0">
+                        <span class="text-xs font-bold text-white block"><svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c2.5 3 5 5.6 5 9.5a5 5 0 0 1-10 0c0-2.4 1.2-4.6 2.6-6.2.2 1.6 1 2.7 2.2 3.1-.5-2.2-.3-4.4.2-6.4z"></path></svg> Kızıl Simya</span>
+                        <span class="text-[10px] text-zinc-400 block truncate">Obsidyen, kan kızılı &amp; keskin hatlar</span>
+                      </div>
+                      <span class="site-theme-check hidden ml-auto text-xs font-bold text-accent shrink-0">✓</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -4743,6 +4893,22 @@
                 </div>
                 <input id="gsetAutoStopToggle" type="checkbox" onchange="if(typeof toggleServerAutoStop==='function') toggleServerAutoStop(this.checked)" class="ash-switch cursor-pointer shrink-0">
               </label>
+
+              <!-- LAN / Wi-Fi PIN Protection Control -->
+              <div id="gsetLanPinSection" class="p-3 rounded-lg bg-zinc-950/70 border border-zinc-800 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="text-xs font-semibold text-zinc-100" data-i18n="lanPin.title">Wi-Fi / Telefon Şifresi</div>
+                  <span id="gsetLanPinStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-900 border border-zinc-700 text-zinc-400" data-i18n="lanPin.status_off">Kapalı</span>
+                </div>
+                <p class="text-[10px] text-zinc-400 leading-relaxed" data-i18n="lanPin.desc">Aynı Wi-Fi ağındaki telefondan bağlanıldığında girişte sorulacak şifre. Kapalıysa şifresiz bağlanır.</p>
+                <div id="gsetLanPinControls" class="flex flex-wrap items-center gap-2">
+                  <input id="gsetLanPinInput" type="password" autocomplete="new-password" maxlength="32" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-i18n-placeholder="lanPin.placeholder" placeholder="En az 4 karakter şifre (PIN)"
+                    class="flex-1 min-w-[160px] bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-accent">
+                  <button id="gsetLanPinSaveBtn" type="button" onclick="if(typeof saveLanPinFromSettings==='function') saveLanPinFromSettings()" class="px-3 py-1.5 rounded-lg ash-btn-primary text-[11px] font-semibold whitespace-nowrap" data-i18n="lanPin.save_btn">Kaydet</button>
+                  <button id="gsetLanPinClearBtn" type="button" onclick="if(typeof clearLanPinFromSettings==='function') clearLanPinFromSettings()" class="hidden px-3 py-1.5 rounded-lg bg-rose-950/50 hover:bg-rose-950/80 border border-rose-800/60 text-[11px] font-semibold text-rose-200 whitespace-nowrap" data-i18n="lanPin.remove_btn">Şifreyi Kaldır</button>
+                </div>
+              </div>
+              <button id="gsetLanPinLockBtn" type="button" onclick="if(typeof logoutLanPinSession==='function') logoutLanPinSession()" class="hidden w-full py-2 px-3 rounded-xl bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-zinc-200 transition" data-i18n="lanPin.lock_btn">Telefon Oturumunu Kilitle</button>
               <div class="flex flex-wrap items-center gap-2">
                 <button id="gsetResetAllLocalDataBtn" type="button" onclick="if(typeof resetAllLocalBrowserData==='function') resetAllLocalBrowserData()" class="flex-1 min-w-[180px] min-h-[34px] py-2 px-3 rounded-xl bg-rose-950/45 hover:bg-rose-950/75 border border-rose-800/60 text-[11px] font-semibold text-rose-200 inline-flex items-center justify-center gap-1.5 transition">
                   <span data-i18n="settings.reset_local_btn">Tüm Yerel Verileri Sıfırla</span>
@@ -4851,10 +5017,10 @@
               <div class="space-y-1.5">
                 <label class="block text-[11px] font-semibold text-zinc-300">Özel Görev &amp; Eğitim Kuralları (En fazla 1500 karakter)</label>
                 <div class="flex flex-wrap gap-1.5">
-                  <button type="button" onclick="appendAiCustomInstructionPreset('Cevapları kısa, maddeli ve doğrudan tut.')" class="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[10px] text-zinc-300">+ Kısa &amp; Maddeli</button>
-                  <button type="button" onclick="appendAiCustomInstructionPreset('Önerilerde önceliği yarım bıraktığım kütüphane serilerime ver.')" class="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[10px] text-zinc-300">+ Önce Kütüphanem</button>
-                  <button type="button" onclick="appendAiCustomInstructionPreset('İzleme sırası sorularında canon ve filler bölümleri mutlaka ayır.')" class="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[10px] text-zinc-300">+ Canon/Filler Ayır</button>
-                  <button type="button" onclick="appendAiCustomInstructionPreset('Psikolojik gerilim, gizem ve iyi yazılmış karakter odaklı yapımlara ağırlık ver.')" class="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[10px] text-zinc-300">+ Psikolojik Odaklı</button>
+                  <button type="button" onclick="appendAiCustomInstructionPreset(t('ai.preset_concise_prompt'))" class="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[10px] text-zinc-300" data-i18n="ai.preset_concise_lbl">+ Kısa &amp; Maddeli</button>
+                  <button type="button" onclick="appendAiCustomInstructionPreset(t('ai.preset_unfinished_prompt'))" class="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[10px] text-zinc-300" data-i18n="ai.preset_unfinished_lbl">+ Önce Kütüphanem</button>
+                  <button type="button" onclick="appendAiCustomInstructionPreset(t('ai.preset_canon_filler_prompt'))" class="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[10px] text-zinc-300" data-i18n="ai.preset_canon_filler_lbl">+ Canon/Filler Ayır</button>
+                  <button type="button" onclick="appendAiCustomInstructionPreset(t('ai.preset_psych_prompt'))" class="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[10px] text-zinc-300" data-i18n="ai.preset_psych_lbl">+ Psikolojik Odaklı</button>
                 </div>
                 <textarea id="aiCustomInstructionsInput" rows="3" maxlength="1500" placeholder="Örn: Uzun spoiler uyarıları yazma, doğrudan soruma odaklan; beğendiğim 8+ puanlı animelere benzer derin kurgulu seriler öner..."
                   class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-accent resize-y"></textarea>
@@ -4943,7 +5109,7 @@
               <div class="space-y-2 min-w-0">
                 <label for="setupLibraryRootInput" class="block text-[11px] font-medium text-zinc-300" data-i18n="settings.setup_folder_label">Aktif Kütüphane Klasör Yolu</label>
                 <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
-                  <input id="setupLibraryRootInput" type="text" placeholder="Örn: D:\Anime veya ~/Videos/Alcheire" class="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 focus:border-accent rounded-lg px-3 py-2 text-xs font-mono text-white outline-none transition">
+                  <input id="setupLibraryRootInput" type="text" placeholder="Örn: D:\Anime veya ~/Videos/Alcheire" data-i18n-placeholder="settings.setup_folder_placeholder" class="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 focus:border-accent rounded-lg px-3 py-2 text-xs font-mono text-white outline-none transition">
                   <button type="button" id="setupPickLibraryFolderBtn" onclick="if(typeof pickSetupLibraryFolder==='function') pickSetupLibraryFolder()" class="hidden min-h-[34px] px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 text-xs font-semibold transition inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
                     <svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"></path></svg>
                     <span data-i18n="settings.setup_pick_btn">Klasör Seç...</span>
@@ -4984,7 +5150,7 @@
                     <span>%100 Yerel &amp; Aynı Wi-Fi Erişimi</span>
                   </div>
                   <p class="text-zinc-400 leading-relaxed">
-                    Alcheire tamamen bilgisayarınızda çalışır (PC'de <code class="font-mono text-zinc-300">http://localhost:5000</code>). Aynı Wi-Fi ağındaki telefon veya tabletten üst bardaki <strong class="text-zinc-200">Mobil / LAN</strong> QR kodunu okutarak internetsiz izleyebilirsiniz.
+                    Alcheire tamamen bilgisayarınızda çalışır (PC'de <code id="setupActiveLocalUrl" class="font-mono text-zinc-300">http://localhost:5000</code>). Aynı Wi-Fi ağındaki telefon veya tabletten üst bardaki <strong class="text-zinc-200">Mobil / LAN</strong> QR kodunu okutarak internetsiz izleyebilirsiniz.
                   </p>
                 </div>
                 <div class="p-3 rounded-lg bg-zinc-950/75 border border-zinc-800/80 space-y-1">
@@ -5050,10 +5216,10 @@
               </div>
 
               <div class="flex flex-wrap gap-1.5">
-                <button type="button" data-setup-q="Klasör ve altyazı adlandırması nasıl olmalı?" onclick="askSetupQuickQuestion(this.dataset.setupQ)" class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition">Klasör ve altyazı adlandırması nasıl olmalı?</button>
-                <button type="button" data-setup-q="Telefondan nasıl bağlanırım?" onclick="askSetupQuickQuestion(this.dataset.setupQ)" class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition">Telefondan nasıl bağlanırım?</button>
-                <button type="button" data-setup-q="Yeni SSD'ye verilerimi nasıl taşırım?" onclick="askSetupQuickQuestion(this.dataset.setupQ)" class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition">Yeni SSD'ye verilerimi nasıl taşırım?</button>
-                <button type="button" data-setup-q="Video veya altyazı görünmüyorsa ne yapayım?" onclick="askSetupQuickQuestion(this.dataset.setupQ)" class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition">Video veya altyazı görünmüyorsa ne yapayım?</button>
+                <button type="button" onclick="askSetupQuickQuestion(t('setup.quick_q1'))" class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition" data-i18n="setup.quick_q1">Klasör ve altyazı adlandırması nasıl olmalı?</button>
+                <button type="button" onclick="askSetupQuickQuestion(t('setup.quick_q2'))" class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition" data-i18n="setup.quick_q2">Telefondan nasıl bağlanırım?</button>
+                <button type="button" onclick="askSetupQuickQuestion(t('setup.quick_q3'))" class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition" data-i18n="setup.quick_q3">Yeni SSD'ye verilerimi nasıl taşırım?</button>
+                <button type="button" onclick="askSetupQuickQuestion(t('setup.quick_q4'))" class="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition" data-i18n="setup.quick_q4">Video veya altyazı görünmüyorsa ne yapayım?</button>
               </div>
 
               <div id="setupAiChatMessages" class="max-h-56 overflow-y-auto space-y-2 p-2.5 rounded-lg bg-zinc-950/80 border border-zinc-800/80 text-xs">
@@ -5233,33 +5399,33 @@
       </div>
 
       <!-- 3-Tab Navigation Bar -->
-      <div id="anilistModalTabs" class="shrink-0 grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-zinc-950/90 border border-zinc-800 text-xs">
-        <button type="button" data-al-tab="account" onclick="switchAniListModalTab('account')" class="al-tab-btn min-h-[34px] px-2.5 py-1.5 rounded-lg font-semibold bg-accent text-zinc-950 inline-flex items-center justify-center gap-1.5 transition">
-          <svg class="ash-ico w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="8" y1="9" x2="16" y2="9"></line><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="12" y2="17"></line></svg>
-          <span class="truncate">Hesabım &amp; Listeler</span>
+      <div id="anilistModalTabs" class="shrink-0 grid grid-cols-3 gap-1 sm:gap-1.5 p-1 rounded-xl bg-zinc-950/90 border border-zinc-800 text-[10px] sm:text-xs">
+        <button type="button" data-al-tab="account" onclick="switchAniListModalTab('account')" class="al-tab-btn min-h-[34px] px-1.5 sm:px-2.5 py-1.5 rounded-lg font-semibold bg-accent text-zinc-950 inline-flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 leading-tight text-center transition">
+          <svg class="ash-ico w-3.5 h-3.5 shrink-0 hidden sm:inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="8" y1="9" x2="16" y2="9"></line><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="12" y2="17"></line></svg>
+          <span class="line-clamp-2 sm:truncate">Hesabım &amp; Listeler</span>
         </button>
-        <button type="button" data-al-tab="diff" onclick="switchAniListModalTab('diff')" class="al-tab-btn min-h-[34px] px-2.5 py-1.5 rounded-lg font-medium text-zinc-400 hover:text-white hover:bg-zinc-800/60 inline-flex items-center justify-center gap-1.5 transition">
-          <svg class="ash-ico w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
-          <span class="truncate">Yerel → AniList Farkı</span>
-          <span id="anilistDiffTabBadge" class="hidden px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-mono text-white leading-none">0</span>
+        <button type="button" data-al-tab="diff" onclick="switchAniListModalTab('diff')" class="al-tab-btn min-h-[34px] px-1.5 sm:px-2.5 py-1.5 rounded-lg font-medium text-zinc-400 hover:text-white hover:bg-zinc-800/60 inline-flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 leading-tight text-center transition">
+          <svg class="ash-ico w-3.5 h-3.5 shrink-0 hidden sm:inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+          <span class="line-clamp-2 sm:truncate">Yerel → AniList Farkı</span>
+          <span id="anilistDiffTabBadge" class="hidden px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-mono text-white leading-none shrink-0">0</span>
         </button>
-        <button type="button" data-al-tab="bulk" onclick="switchAniListModalTab('bulk')" class="al-tab-btn min-h-[34px] px-2.5 py-1.5 rounded-lg font-medium text-zinc-400 hover:text-white hover:bg-zinc-800/60 inline-flex items-center justify-center gap-1.5 transition">
-          <svg class="ash-ico w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"></path><polyline points="5 12 12 5 19 12"></polyline></svg>
-          <span class="truncate">Toplu Aktarım</span>
-          <span id="anilistBulkTabBadge" class="hidden px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-mono text-white leading-none">0</span>
+        <button type="button" data-al-tab="bulk" onclick="switchAniListModalTab('bulk')" class="al-tab-btn min-h-[34px] px-1.5 sm:px-2.5 py-1.5 rounded-lg font-medium text-zinc-400 hover:text-white hover:bg-zinc-800/60 inline-flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 leading-tight text-center transition">
+          <svg class="ash-ico w-3.5 h-3.5 shrink-0 hidden sm:inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"></path><polyline points="5 12 12 5 19 12"></polyline></svg>
+          <span class="line-clamp-2 sm:truncate">Toplu Aktarım</span>
+          <span id="anilistBulkTabBadge" class="hidden px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-mono text-white leading-none shrink-0">0</span>
         </button>
       </div>
 
       <!-- TAB 1: ACCOUNT & LISTS -->
       <div id="anilistTabPane_account" class="al-tab-pane flex-1 min-h-0 flex flex-col space-y-3 overflow-hidden">
         <!-- Compact Profile Summary Card -->
-        <div id="anilistProfileCard" class="shrink-0 rounded-xl bg-zinc-900/75 border border-zinc-800 p-3 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
+        <div id="anilistProfileCard" class="shrink-0 rounded-xl bg-zinc-900/75 border border-zinc-800 p-3 flex flex-wrap items-center justify-between gap-2.5 min-w-0 max-w-full overflow-hidden">
+          <div class="flex items-center gap-3 flex-1 min-w-0">
             <div id="anilistAvatarWrap" class="w-11 h-11 rounded-xl bg-zinc-950 border border-zinc-800 overflow-hidden flex items-center justify-center shrink-0 text-sm font-bold text-accent">
               <svg class="ash-ico w-5 h-5 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"></path></svg>
             </div>
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 min-w-0">
                 <span id="anilistProfileName" class="text-xs sm:text-sm font-bold text-white truncate">AniList Hesabı Bağlanmadı</span>
                 <a id="anilistProfileExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-[10px] text-accent hover:underline font-mono shrink-0">Profil ↗</a>
               </div>
@@ -5268,14 +5434,14 @@
               </div>
             </div>
           </div>
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <div id="anilistProfileStatsPills" class="hidden flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+          <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto min-w-0 max-w-full">
+            <div id="anilistProfileStatsPills" class="hidden flex flex-wrap items-center gap-1.5 text-[10px] font-mono min-w-0">
               <span class="px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-200">Anime: <strong id="alStatAnimeCount" class="text-white">0</strong></span>
               <span class="px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-200">Bölüm: <strong id="alStatEpCount" class="text-white">0</strong></span>
               <span class="px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-200">Ort: <strong id="alStatMeanScore" class="text-accent">0</strong></span>
               <span class="px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-200">Fav: <strong id="alStatFavCount" class="text-rose-300">0</strong></span>
             </div>
-            <button type="button" onclick="refreshAniListAccount(true)" class="min-h-[30px] px-2.5 py-1 rounded-lg ash-btn-secondary text-[11px] font-medium inline-flex items-center gap-1.5">
+            <button type="button" onclick="refreshAniListAccount(true)" class="min-h-[30px] px-2.5 py-1 rounded-lg ash-btn-secondary text-[11px] font-medium inline-flex items-center gap-1.5 shrink-0">
               <svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
               <span>Yenile</span>
             </button>
@@ -5387,9 +5553,9 @@
   <!-- =======================================================================
        ALCHEIRE AI LEFT DRAWER & EDGE HANDLE (#alcheireAiDrawer)
        ======================================================================= -->
-  <button type="button" id="alcheireAiDrawerHandle" onclick="toggleAlcheireAiDrawer()" aria-label="Alcheire AI Çekmecesini Aç (Alt+A)" title="Alcheire AI Asistan (Alt+A)" class="hidden fixed left-0 top-1/2 -translate-y-1/2 z-[60] flex-col items-center justify-center gap-1 py-3 px-2 cursor-pointer select-none backdrop-blur-md">
+  <button type="button" id="alcheireAiDrawerHandle" onclick="toggleAlcheireAiDrawer()" aria-label="Alcheire AI Çekmecesini Aç (Alt+A)" title="Alcheire AI Asistan (Alt+A)" class="hidden fixed left-0 top-1/2 -translate-y-1/2 z-[35] flex-col items-center justify-center gap-1 py-3 px-2 cursor-pointer select-none backdrop-blur-md">
     <svg class="ash-ico w-3.5 h-3.5 text-accent shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3z"></path><path d="M19 3v3"></path><path d="M17.5 4.5h3"></path><path d="M5 17v3"></path><path d="M3.5 18.5h3"></path></svg>
-    <span class="text-[10px] font-mono font-bold tracking-widest leading-none">AI</span>
+    <span class="text-[10px] font-mono font-bold tracking-widest leading-none" data-i18n="nav.ai">AI</span>
   </button>
 
   <div id="alcheireAiDrawerBackdrop" onclick="closeAlcheireAiDrawer()" aria-hidden="true"></div>
@@ -5434,18 +5600,18 @@
     <div id="alcheireDrawerMessages" class="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-2.5 text-xs"></div>
 
     <!-- Footer Input -->
-    <div class="shrink-0 p-3 border-t border-zinc-800 bg-[#0d0f15]/85 space-y-1.5">
+    <div class="shrink-0 p-2.5 sm:p-3 border-t border-zinc-800 bg-[#0d0f15]/85 space-y-1.5 min-w-0 w-full">
       <div id="alcheireDrawerImagePreview" class="hidden items-center gap-2 p-1.5 rounded-lg bg-zinc-950/90 border border-zinc-800"></div>
-      <div class="flex items-center gap-1.5">
+      <div class="flex items-center gap-1.5 min-w-0 w-full">
         <input id="alcheireDrawerImageFileInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="handleAiChatImageFileChange(event, 'drawer')">
-        <button type="button" onclick="captureAiChatVideoFrame('drawer')" title="Açık video karesini yakala (SS)" aria-label="Video karesini yakala" class="min-h-[34px] px-2 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white transition shrink-0 inline-flex items-center justify-center">
+        <button type="button" onclick="captureAiChatVideoFrame('drawer')" title="Açık video karesini yakala (SS)" aria-label="Video karesini yakala" class="w-9 h-9 p-0 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white transition shrink-0 inline-flex items-center justify-center">
           <svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
         </button>
-        <button type="button" onclick="triggerAiChatImagePicker('drawer')" title="Dosyadan görsel / SS ekle (veya Ctrl+V)" aria-label="Görsel ekle" class="min-h-[34px] px-2 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white transition shrink-0 inline-flex items-center justify-center">
+        <button type="button" onclick="triggerAiChatImagePicker('drawer')" title="Dosyadan görsel / SS ekle (veya Ctrl+V)" aria-label="Görsel ekle" class="w-9 h-9 p-0 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white transition shrink-0 inline-flex items-center justify-center">
           <svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
         </button>
-        <input id="alcheireDrawerInput" type="text" placeholder="Soru sor veya SS yapıştır (Ctrl+V)..." data-i18n-placeholder="ai.send_placeholder" onpaste="handleAiChatPaste(event, 'drawer')" onkeydown="if(event.key==='Enter'){event.preventDefault();sendAlcheireAiDrawerMessage();}" class="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 focus:border-accent rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none transition">
-        <button type="button" id="alcheireDrawerSendBtn" onclick="sendAlcheireAiDrawerMessage()" class="min-h-[34px] px-3 py-2 rounded-xl ash-btn-primary text-xs font-semibold shrink-0 inline-flex items-center gap-1.5">
+        <input id="alcheireDrawerInput" type="text" placeholder="Soru sor veya SS yapıştır (Ctrl+V)..." data-i18n-placeholder="ai.send_placeholder" onpaste="handleAiChatPaste(event, 'drawer')" onkeydown="if(event.key==='Enter'){event.preventDefault();sendAlcheireAiDrawerMessage();}" class="flex-1 min-w-0 w-0 bg-zinc-950 border border-zinc-800 focus:border-accent rounded-xl px-2.5 sm:px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none transition">
+        <button type="button" id="alcheireDrawerSendBtn" onclick="sendAlcheireAiDrawerMessage()" class="min-h-[36px] px-2.5 sm:px-3 py-2 rounded-xl ash-btn-primary text-xs font-semibold shrink-0 inline-flex items-center gap-1.5">
           <span data-i18n="ai.send">Gönder</span>
         </button>
       </div>
@@ -5491,6 +5657,10 @@
           <p id="mobileNetworkHint" class="text-[10px] text-zinc-500">
             Not: Bağlantı açılmazsa Windows Defender Güvenlik Duvarı'nda Python (port 5000) için "Özel Ağ" izni verdiğinizden emin olun.
           </p>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span id="mobileQrPinStatusBadge" class="text-[10px] text-zinc-400" data-i18n="lanPin.qr_badge_off">Şifre koruması: Kapalı</span>
+            <button id="mobileQrManagePinBtn" type="button" onclick="closeMobileQrModal(); if(typeof openSettingsModal==='function'){openSettingsModal('system'); setTimeout(()=>{const el=document.getElementById('gsetLanPinInput'); if(el) el.focus();},120);}" class="hidden text-[10px] font-semibold text-accent hover:underline whitespace-nowrap" data-i18n="lanPin.qr_manage_btn">Şifre Ayarı</button>
+          </div>
         </div>
 
         <!-- Offline PWA Setup Guide (Collapsible Advanced Section) -->
@@ -5507,7 +5677,7 @@
               <button id="pwaInstallMobileBtn" onclick="triggerPwaInstallPrompt()" class="hidden w-full px-2.5 py-2 rounded-lg ash-btn-primary text-xs font-semibold text-center">
                 <svg class="ash-ico w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2"></rect><line x1="11" y1="18" x2="13" y2="18"></line></svg> Uygulamayı Ana Ekrana Kur
               </button>
-              <button onclick="copyTextWithToast('chrome://flags/#unsafely-treat-insecure-origin-as-secure', 'Chrome Flag adresi kopyalandı!')" class="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg ash-btn-secondary text-[10px] text-zinc-200 hover:text-white text-center truncate">
+              <button onclick="copyTextWithToast('chrome://flags/#unsafely-treat-insecure-origin-as-secure', t('qr.chrome_flag_copied'))" class="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg ash-btn-secondary text-[10px] text-zinc-200 hover:text-white text-center truncate">
                 chrome://flags/... kopyala
               </button>
               <button onclick="copyMobileLanUrl()" class="px-2.5 py-1.5 rounded-lg ash-btn-secondary text-[10px] text-accent-light hover:text-white whitespace-nowrap">
@@ -5755,10 +5925,10 @@
 
         <div id="recAiTabPanelChat" class="space-y-3">
           <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="askQuickGlobalAiChat('Bu akşam ne izlesem? Kütüphanemden ve ruh halime uygun seçeneklerden 2-3 tane öner.')" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-200">Bu akşam ne izlesem?</button>
-            <button type="button" onclick="askQuickGlobalAiChat('Yarıda bıraktığım serilerden hangisine devam etmem daha iyi olur? (Spoilersız)')" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-200">Yarım kalan serim?</button>
-            <button type="button" onclick="askQuickGlobalAiChat('Son aldığım bölüm ve ekran görüntüsü notlarıma göre nasıl bir anime seçimi yakışır?')" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-200">Sahne notlarıma göre</button>
-            <button type="button" onclick="askQuickGlobalAiChat('Alcheire kısayolları (Z sarma geri alma, L ekran kilidi, Çevrimdışı Kasa) nasıl kullanılır?')" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-200">Alcheire rehberi</button>
+            <button type="button" onclick="askQuickGlobalAiChat(t('ai.global_quick_tonight_prompt'))" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-200" data-i18n="ai.global_quick_tonight_lbl">Bu akşam ne izlesem?</button>
+            <button type="button" onclick="askQuickGlobalAiChat(t('ai.global_quick_resume_prompt'))" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-200" data-i18n="ai.global_quick_resume_lbl">Yarım kalan serim?</button>
+            <button type="button" onclick="askQuickGlobalAiChat(t('ai.global_quick_notes_prompt'))" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-200" data-i18n="ai.global_quick_notes_lbl">Sahne notlarıma göre</button>
+            <button type="button" onclick="askQuickGlobalAiChat(t('ai.global_quick_guide_prompt'))" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-200" data-i18n="ai.global_quick_guide_lbl">Alcheire rehberi</button>
           </div>
           <div id="globalAiChatMessages" class="space-y-2 max-h-56 overflow-y-auto pr-1 text-xs text-zinc-300">
             <div class="text-zinc-500 text-[11px]">Kütüphanen, kaldığın bölümler, notların veya "bu akşam ne izlesem?" hakkında soru sorabilirsin.</div>
@@ -5772,10 +5942,10 @@
 
         <div id="recAiTabPanelMood" class="hidden space-y-3">
           <div class="flex flex-wrap items-center gap-1.5">
-            <button onclick="setAiRecommendPreset('Kafamı yormayacak akıcı çerezlik komedi veya slice of life')" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300">Çerezlik Komedi</button>
-            <button onclick="setAiRecommendPreset('Beyin yakan bilim kurgu, zaman yolculuğu veya gizem gerilim')" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300">Beyin Yakan Bilim Kurgu</button>
-            <button onclick="setAiRecommendPreset('Temposu düşmeyen, yüksek aksiyonlu ve kısa sürede biten seri')" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300" data-i18n="mood.fast_action">Hızlı Aksiyon</button>
-            <button onclick="setAiRecommendPreset('Karanlık atmosferli psikolojik dram')" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300">Karanlık Psikolojik</button>
+            <button onclick="setAiRecommendPreset(t('ai.mood_comedy_prompt'))" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300" data-i18n="ai.mood_comedy_lbl">Çerezlik Komedi</button>
+            <button onclick="setAiRecommendPreset(t('ai.mood_scifi_prompt'))" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300" data-i18n="ai.mood_scifi_lbl">Beyin Yakan Bilim Kurgu</button>
+            <button onclick="setAiRecommendPreset(t('ai.mood_action_prompt'))" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300" data-i18n="mood.fast_action">Hızlı Aksiyon</button>
+            <button onclick="setAiRecommendPreset(t('ai.mood_dark_prompt'))" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] text-zinc-300" data-i18n="ai.mood_dark_lbl">Karanlık Psikolojik</button>
           </div>
           <div class="flex items-center gap-2">
             <input id="aiRecommendQueryInput" type="text" placeholder="Örn: Steins;Gate tadında ama kütüphanemde olmayan kısa bir gizem serisi öner..." onkeydown="if(event.key === 'Enter') runAiRecommendation()"
@@ -5893,7 +6063,7 @@
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        <button id="globalSleepWarningExtendBtn" type="button" onclick="extendSleepTimer(15)" class="min-h-[30px] px-2.5 py-1 rounded-lg ash-btn-secondary text-[11px] font-semibold whitespace-nowrap">+15 dk</button>
+        <button id="globalSleepWarningExtendBtn" type="button" onclick="extendSleepTimer(15)" class="min-h-[30px] px-2.5 py-1 rounded-lg ash-btn-secondary text-[11px] font-semibold whitespace-nowrap" data-i18n="player.sleep_extend_15">+15 dk</button>
         <button id="globalSleepWarningCancelBtn" type="button" onclick="cancelSleepTimer(true)" class="min-h-[30px] px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-700/70 text-rose-100 text-[11px] font-bold whitespace-nowrap transition">İptal Et</button>
       </div>
     </div>
@@ -6570,19 +6740,103 @@ const I18N_DICT = {
     'catalog.collection_all': 'Koleksiyon: Tümü',
     'catalog.genre_all': 'Tümü',
     'catalog.series_count': '{count} Seri',
+    'catalog.series_count_one': '{count} Seri',
     'catalog.episode_count': '{count} Bölüm',
+    'catalog.episode_count_one': '{count} Bölüm',
     'catalog.season_label': '{num}. Sezon',
     'catalog.episode_prefix': 'Bölüm {num}',
     'catalog.empty': 'Aradığınız kriterlere uygun anime bulunamadı.',
 
+    'nav.more_menu': 'Diğer Seçenekler',
+    'nav.fullscreen_app': 'Tam Ekran Modu',
+    'nav.mobile_lan_qr': 'Mobil / LAN QR',
+    'nav.language_label': 'Dil / Language',
+
     'genre.action': 'Aksiyon',
-    'genre.scifi': 'Bilim Kurgu',
+    'genre.adventure': 'Macera',
+    'genre.comedy': 'Komedi',
+    'genre.drama': 'Dram',
+    'genre.ecchi': 'Ecchi',
+    'genre.fantasy': 'Fantastik',
+    'genre.horror': 'Korku',
+    'genre.mahou_shoujo': 'Mahou Shoujo',
+    'genre.mecha': 'Mecha',
+    'genre.music': 'Müzik',
     'genre.mystery': 'Gizem',
     'genre.psychological': 'Psikolojik',
+    'genre.romance': 'Romantik',
+    'genre.scifi': 'Bilim Kurgu',
+    'genre.slice_of_life': 'Yaşamdan Kesitler',
+    'genre.sports': 'Spor',
+    'genre.supernatural': 'Doğaüstü',
     'genre.thriller': 'Gerilim',
-    'genre.drama': 'Dram',
     'genre.historical': 'Tarihi',
     'genre.cyberpunk': 'Siberpunk',
+    'genre.school': 'Okul',
+    'genre.military': 'Askeri',
+    'genre.seinen': 'Seinen',
+    'genre.shounen': 'Shounen',
+    'genre.shoujo': 'Shoujo',
+    'genre.josei': 'Josei',
+    'genre.isekai': 'Isekai',
+    'genre.crime': 'Suç',
+    'genre.space': 'Uzay',
+    'genre.martial_arts': 'Dövüş Sanatları',
+    'genre.game': 'Oyun',
+    'genre.super_power': 'Süper Güç',
+
+    'watch.characters_title': 'Karakterler & Seslendirme (Seiyuu)',
+    'player.play_now': 'Hemen Oynat',
+    'player.sleep_15m': '15 dk',
+    'player.sleep_30m': '30 dk',
+    'player.sleep_45m': '45 dk',
+    'player.sleep_60m': '60 dk',
+    'player.sleep_extend_15': '+15 dk',
+    'player.more_controls': 'Diğer Kontroller',
+    'player.bar_rotate': 'Ekranı Çevir',
+    'player.bar_skip_op': 'OP Atla',
+    'player.bar_speed': 'Oynatma Hızı',
+
+    'settings.setup_folder_placeholder': 'Örn: D:\\Anime veya ~/Videos/Alcheire',
+    'theme.secret_locked_title': 'Gizli Tema',
+    'theme.secret_locked_badge': 'Kilitli',
+    'theme.secret_locked_hint': 'Sol üstteki Alcheire ambleminin sırrını keşfet — imleci üzerinde tutmayı veya basılı tutmayı dene.',
+    'theme.special_title': 'Özel Site Teması',
+    'theme.crimson_unlocked_badge': 'Kızıl Simya Açık',
+
+    'ai.quick_watch_order_lbl': 'İzleme sırası?',
+    'ai.quick_watch_order_prompt': 'İzleme sırası ve OVA/film bağlantıları nelerdir?',
+    'ai.quick_filler_lbl': 'Filler rehberi?',
+    'ai.quick_filler_prompt': 'Filler bölümler var mı, hangileri atlanabilir?',
+    'ai.preset_concise_lbl': '+ Kısa & Maddeli',
+    'ai.preset_concise_prompt': 'Cevapları kısa, maddeli ve doğrudan tut.',
+    'ai.preset_unfinished_lbl': '+ Önce Kütüphanem',
+    'ai.preset_unfinished_prompt': 'Önerilerde önceliği yarım bıraktığım kütüphane serilerime ver.',
+    'ai.preset_canon_filler_lbl': '+ Canon/Filler Ayır',
+    'ai.preset_canon_filler_prompt': 'İzleme sırası sorularında canon ve filler bölümleri mutlaka ayır.',
+    'ai.preset_psych_lbl': '+ Psikolojik Odaklı',
+    'ai.preset_psych_prompt': 'Psikolojik gerilim, gizem ve iyi yazılmış karakter odaklı yapımlara ağırlık ver.',
+    'qr.chrome_flag_copied': 'Chrome Flag adresi kopyalandı!',
+    'qr.firewall_note': 'Not: Bağlantı açılmazsa Windows Defender Güvenlik Duvarı\'nda Python (port {port}) için "Özel Ağ" izni verdiğinizden emin olun.',
+    'ai.global_quick_tonight_lbl': 'Bu akşam ne izlesem?',
+    'ai.global_quick_tonight_prompt': 'Bu akşam ne izlesem? Kütüphanemden ve ruh halime uygun seçeneklerden 2-3 tane öner.',
+    'ai.global_quick_resume_lbl': 'Yarım kalan serim?',
+    'ai.global_quick_resume_prompt': 'Yarıda bıraktığım serilerden hangisine devam etmem daha iyi olur? (Spoilersız)',
+    'ai.global_quick_notes_lbl': 'Sahne notlarıma göre',
+    'ai.global_quick_notes_prompt': 'Son aldığım bölüm ve ekran görüntüsü notlarıma göre nasıl bir anime seçimi yakışır?',
+    'ai.global_quick_guide_lbl': 'Alcheire rehberi',
+    'ai.global_quick_guide_prompt': 'Alcheire kısayolları (Z sarma geri alma, L ekran kilidi, Çevrimdışı Kasa) nasıl kullanılır?',
+    'ai.mood_comedy_lbl': 'Çerezlik Komedi',
+    'ai.mood_comedy_prompt': 'Kafamı yormayacak akıcı çerezlik komedi veya slice of life',
+    'ai.mood_scifi_lbl': 'Beyin Yakan Bilim Kurgu',
+    'ai.mood_scifi_prompt': 'Beyin yakan bilim kurgu, zaman yolculuğu veya gizem gerilim',
+    'ai.mood_action_prompt': 'Temposu düşmeyen, yüksek aksiyonlu ve kısa sürede biten seri',
+    'ai.mood_dark_lbl': 'Karanlık Psikolojik',
+    'ai.mood_dark_prompt': 'Karanlık atmosferli psikolojik dram',
+    'setup.quick_q1': 'Klasör ve altyazı adlandırması nasıl olmalı?',
+    'setup.quick_q2': 'Telefondan nasıl bağlanırım?',
+    'setup.quick_q3': 'Yeni SSD\'ye verilerimi nasıl taşırım?',
+    'setup.quick_q4': 'Video veya altyazı görünmüyorsa ne yapayım?',
 
     'completed.title': 'Tamamlanan Anime Kütüphanesi',
     'completed.desc': 'Baştan sona bitirdiğiniz tüm anime serileri burada listelenir.',
@@ -6694,6 +6948,29 @@ const I18N_DICT = {
     'settings.auto_stop_label': 'Tarayıcı kapanınca otomatik durdur',
     'settings.auto_stop_hint': 'Telefondan izliyorsanız kapalı tutun',
     'settings.shutdown_btn': 'Sunucuyu Kapat',
+    'lanPin.title': 'Wi-Fi / Telefon Şifresi',
+    'lanPin.desc': 'Aynı Wi-Fi ağındaki telefondan bağlanıldığında girişte sorulacak şifre. Kapalıysa şifresiz bağlanır.',
+    'lanPin.status_on': 'Aktif',
+    'lanPin.status_off': 'Kapalı',
+    'lanPin.status_env': 'Env ile yönetiliyor',
+    'lanPin.placeholder': 'En az 4 karakter şifre (PIN)',
+    'lanPin.save_btn': 'Kaydet',
+    'lanPin.remove_btn': 'Şifreyi Kaldır',
+    'lanPin.lock_btn': 'Telefon Oturumunu Kilitle',
+    'lanPin.gate_title': 'Wi-Fi Şifresi Gerekli',
+    'lanPin.gate_desc': 'Bu kütüphaneye telefondan erişmek için bilgisayarda belirlenen şifreyi (PIN) girin.',
+    'lanPin.gate_placeholder': 'Şifre (PIN)',
+    'lanPin.gate_submit': 'Giriş Yap',
+    'lanPin.err_min': 'Şifre en az 4 karakter olmalıdır.',
+    'lanPin.err_invalid': 'Şifre hatalı. Kalan deneme: {remaining}',
+    'lanPin.err_locked': 'Çok fazla hatalı deneme. {sec} saniye sonra tekrar deneyin.',
+    'lanPin.err_generic': 'Doğrulama başarısız. Tekrar deneyin.',
+    'lanPin.toast_saved': 'Wi-Fi şifresi (PIN) kaydedildi. Mevcut telefon oturumları yenilendi.',
+    'lanPin.toast_cleared': 'Wi-Fi şifresi (PIN) kaldırıldı.',
+    'lanPin.toast_locked': 'Telefon oturumu kilitlendi.',
+    'lanPin.qr_badge_on': 'Şifre koruması: Aktif (QR kodda şifre yer almaz)',
+    'lanPin.qr_badge_off': 'Şifre koruması: Kapalı',
+    'lanPin.qr_manage_btn': 'Şifre Ayarı',
     'settings.lan_notice': 'Güvenlik nedeniyle kütüphane klasörü yalnızca ana bilgisayardan (localhost) değiştirilebilir.',
     'settings.backup_export': 'Tam Sistem Yedeğini JSON Olarak Dışa Aktar',
     'settings.backup_import': 'Yedek JSON Dosyasından Geri Yükle',
@@ -7677,19 +7954,103 @@ const I18N_DICT = {
     'catalog.collection_all': 'Collection: All',
     'catalog.genre_all': 'All',
     'catalog.series_count': '{count} Series',
+    'catalog.series_count_one': '{count} Series',
     'catalog.episode_count': '{count} Episodes',
+    'catalog.episode_count_one': '{count} Episode',
     'catalog.season_label': 'Season {num}',
     'catalog.episode_prefix': 'Episode {num}',
     'catalog.empty': 'No anime found matching your criteria.',
 
+    'nav.more_menu': 'More Options',
+    'nav.fullscreen_app': 'Fullscreen Mode',
+    'nav.mobile_lan_qr': 'Mobile / LAN QR',
+    'nav.language_label': 'Language',
+
     'genre.action': 'Action',
-    'genre.scifi': 'Sci-Fi',
+    'genre.adventure': 'Adventure',
+    'genre.comedy': 'Comedy',
+    'genre.drama': 'Drama',
+    'genre.ecchi': 'Ecchi',
+    'genre.fantasy': 'Fantasy',
+    'genre.horror': 'Horror',
+    'genre.mahou_shoujo': 'Mahou Shoujo',
+    'genre.mecha': 'Mecha',
+    'genre.music': 'Music',
     'genre.mystery': 'Mystery',
     'genre.psychological': 'Psychological',
+    'genre.romance': 'Romance',
+    'genre.scifi': 'Sci-Fi',
+    'genre.slice_of_life': 'Slice of Life',
+    'genre.sports': 'Sports',
+    'genre.supernatural': 'Supernatural',
     'genre.thriller': 'Thriller',
-    'genre.drama': 'Drama',
     'genre.historical': 'Historical',
     'genre.cyberpunk': 'Cyberpunk',
+    'genre.school': 'School',
+    'genre.military': 'Military',
+    'genre.seinen': 'Seinen',
+    'genre.shounen': 'Shounen',
+    'genre.shoujo': 'Shoujo',
+    'genre.josei': 'Josei',
+    'genre.isekai': 'Isekai',
+    'genre.crime': 'Crime',
+    'genre.space': 'Space',
+    'genre.martial_arts': 'Martial Arts',
+    'genre.game': 'Game',
+    'genre.super_power': 'Super Power',
+
+    'watch.characters_title': 'Characters & Voice Cast (Seiyuu)',
+    'player.play_now': 'Play Now',
+    'player.sleep_15m': '15m',
+    'player.sleep_30m': '30m',
+    'player.sleep_45m': '45m',
+    'player.sleep_60m': '60m',
+    'player.sleep_extend_15': '+15m',
+    'player.more_controls': 'More Controls',
+    'player.bar_rotate': 'Rotate Screen',
+    'player.bar_skip_op': 'Skip OP',
+    'player.bar_speed': 'Playback Speed',
+
+    'settings.setup_folder_placeholder': 'e.g. D:\\Anime or ~/Videos/Alcheire',
+    'theme.secret_locked_title': 'Secret Theme',
+    'theme.secret_locked_badge': 'Locked',
+    'theme.secret_locked_hint': 'Discover the secret of the top-left Alcheire emblem — try hovering or holding over it.',
+    'theme.special_title': 'Special Site Theme',
+    'theme.crimson_unlocked_badge': 'Crimson Alchemy Unlocked',
+
+    'ai.quick_watch_order_lbl': 'Watch order?',
+    'ai.quick_watch_order_prompt': 'What is the watch order and how do OVAs/movies connect?',
+    'ai.quick_filler_lbl': 'Filler guide?',
+    'ai.quick_filler_prompt': 'Are there filler episodes and which ones can be skipped?',
+    'ai.preset_concise_lbl': '+ Concise & Bullet Points',
+    'ai.preset_concise_prompt': 'Keep answers concise, bulleted, and direct.',
+    'ai.preset_unfinished_lbl': '+ My Library First',
+    'ai.preset_unfinished_prompt': 'Prioritize unfinished series from my library when making recommendations.',
+    'ai.preset_canon_filler_lbl': '+ Split Canon/Filler',
+    'ai.preset_canon_filler_prompt': 'Always distinguish canon and filler episodes in watch order answers.',
+    'ai.preset_psych_lbl': '+ Psychological Focus',
+    'ai.preset_psych_prompt': 'Focus on psychological thrillers, mystery, and character-driven stories.',
+    'qr.chrome_flag_copied': 'Chrome Flag URL copied!',
+    'qr.firewall_note': 'Note: If unreachable, allow Python (port {port}) on Private Networks in Windows Defender Firewall.',
+    'ai.global_quick_tonight_lbl': 'What to watch tonight?',
+    'ai.global_quick_tonight_prompt': 'What should I watch tonight? Suggest 2-3 picks from my library that fit my mood.',
+    'ai.global_quick_resume_lbl': 'Resume unfinished?',
+    'ai.global_quick_resume_prompt': 'Which of my unfinished series should I continue next? (Spoiler-free)',
+    'ai.global_quick_notes_lbl': 'Based on my notes',
+    'ai.global_quick_notes_prompt': 'Based on my recent episode and screenshot notes, what anime fits my taste?',
+    'ai.global_quick_guide_lbl': 'Alcheire guide',
+    'ai.global_quick_guide_prompt': 'How do I use Alcheire shortcuts (Z seek undo, L screen lock, Offline Vault)?',
+    'ai.mood_comedy_lbl': 'Light Comedy',
+    'ai.mood_comedy_prompt': 'Lighthearted, easygoing comedy or slice of life',
+    'ai.mood_scifi_lbl': 'Mind-Bending Sci-Fi',
+    'ai.mood_scifi_prompt': 'Mind-bending sci-fi, time travel, or mystery thriller',
+    'ai.mood_action_prompt': 'Fast-paced, high-action short series',
+    'ai.mood_dark_lbl': 'Dark Psychological',
+    'ai.mood_dark_prompt': 'Dark atmospheric psychological drama',
+    'setup.quick_q1': 'How should folders and subtitles be named?',
+    'setup.quick_q2': 'How do I connect from my phone?',
+    'setup.quick_q3': 'How do I migrate my data to a new SSD?',
+    'setup.quick_q4': 'What if a video or subtitle does not appear?',
 
     'completed.title': 'Completed Anime Library',
     'completed.desc': 'All anime series you have finished from start to end appear here.',
@@ -7801,6 +8162,29 @@ const I18N_DICT = {
     'settings.auto_stop_label': 'Auto-stop when browser closes',
     'settings.auto_stop_hint': 'Keep off if watching from mobile',
     'settings.shutdown_btn': 'Stop Server',
+    'lanPin.title': 'Wi-Fi / Mobile Password',
+    'lanPin.desc': 'Optional PIN required when connecting from a phone on the same Wi-Fi. When off, phones connect without a PIN.',
+    'lanPin.status_on': 'Active',
+    'lanPin.status_off': 'Off',
+    'lanPin.status_env': 'Env-managed',
+    'lanPin.placeholder': 'Enter 4-32 char PIN',
+    'lanPin.save_btn': 'Save',
+    'lanPin.remove_btn': 'Remove PIN',
+    'lanPin.lock_btn': 'Lock Phone Session',
+    'lanPin.gate_title': 'Wi-Fi PIN Required',
+    'lanPin.gate_desc': 'Enter the PIN configured on the host computer to access this library over Wi-Fi.',
+    'lanPin.gate_placeholder': 'Password (PIN)',
+    'lanPin.gate_submit': 'Unlock',
+    'lanPin.err_min': 'PIN must be at least 4 characters.',
+    'lanPin.err_invalid': 'Incorrect PIN. Remaining attempts: {remaining}',
+    'lanPin.err_locked': 'Too many attempts. Try again in {sec} seconds.',
+    'lanPin.err_generic': 'Verification failed. Please try again.',
+    'lanPin.toast_saved': 'Wi-Fi PIN saved. Existing phone sessions were reset.',
+    'lanPin.toast_cleared': 'Wi-Fi PIN removed.',
+    'lanPin.toast_locked': 'Phone session locked.',
+    'lanPin.qr_badge_on': 'PIN protection: Active (PIN is not included in the QR code)',
+    'lanPin.qr_badge_off': 'PIN protection: Off',
+    'lanPin.qr_manage_btn': 'PIN Settings',
     'settings.lan_notice': 'For security, the library folder can only be changed from the host machine (localhost).',
     'settings.backup_export': 'Export Full System Backup as JSON',
     'settings.backup_import': 'Restore from Backup JSON File',
@@ -8784,19 +9168,103 @@ const I18N_DICT = {
     'catalog.collection_all': 'Sammlung: Alle',
     'catalog.genre_all': 'Alle',
     'catalog.series_count': '{count} Serien',
+    'catalog.series_count_one': '{count} Serie',
     'catalog.episode_count': '{count} Folgen',
+    'catalog.episode_count_one': '{count} Folge',
     'catalog.season_label': 'Staffel {num}',
     'catalog.episode_prefix': 'Folge {num}',
     'catalog.empty': 'Keine passenden Anime gefunden.',
 
+    'nav.more_menu': 'Weitere Optionen',
+    'nav.fullscreen_app': 'Vollbildmodus',
+    'nav.mobile_lan_qr': 'Mobil / LAN-QR',
+    'nav.language_label': 'Sprache',
+
     'genre.action': 'Action',
-    'genre.scifi': 'Sci-Fi',
+    'genre.adventure': 'Abenteuer',
+    'genre.comedy': 'Komödie',
+    'genre.drama': 'Drama',
+    'genre.ecchi': 'Ecchi',
+    'genre.fantasy': 'Fantasy',
+    'genre.horror': 'Horror',
+    'genre.mahou_shoujo': 'Mahou Shoujo',
+    'genre.mecha': 'Mecha',
+    'genre.music': 'Musik',
     'genre.mystery': 'Mystery',
     'genre.psychological': 'Psycho',
+    'genre.romance': 'Romanze',
+    'genre.scifi': 'Sci-Fi',
+    'genre.slice_of_life': 'Slice of Life',
+    'genre.sports': 'Sport',
+    'genre.supernatural': 'Übernatürlich',
     'genre.thriller': 'Thriller',
-    'genre.drama': 'Drama',
     'genre.historical': 'Historisch',
     'genre.cyberpunk': 'Cyberpunk',
+    'genre.school': 'Schule',
+    'genre.military': 'Militär',
+    'genre.seinen': 'Seinen',
+    'genre.shounen': 'Shounen',
+    'genre.shoujo': 'Shoujo',
+    'genre.josei': 'Josei',
+    'genre.isekai': 'Isekai',
+    'genre.crime': 'Krimi',
+    'genre.space': 'Weltraum',
+    'genre.martial_arts': 'Kampfkunst',
+    'genre.game': 'Spiel',
+    'genre.super_power': 'Superkräfte',
+
+    'watch.characters_title': 'Charaktere & Synchronsprecher (Seiyuu)',
+    'player.play_now': 'Jetzt abspielen',
+    'player.sleep_15m': '15 Min.',
+    'player.sleep_30m': '30 Min.',
+    'player.sleep_45m': '45 Min.',
+    'player.sleep_60m': '60 Min.',
+    'player.sleep_extend_15': '+15 Min.',
+    'player.more_controls': 'Weitere Steuerung',
+    'player.bar_rotate': 'Bildschirm drehen',
+    'player.bar_skip_op': 'Intro überspringen',
+    'player.bar_speed': 'Geschwindigkeit',
+
+    'settings.setup_folder_placeholder': 'z. B. D:\\Anime oder ~/Videos/Alcheire',
+    'theme.secret_locked_title': 'Geheimes Thema',
+    'theme.secret_locked_badge': 'Gesperrt',
+    'theme.secret_locked_hint': 'Entdecke das Geheimnis des Alcheire-Emblems oben links — halte den Cursor darauf oder drücke lange.',
+    'theme.special_title': 'Spezial-Design',
+    'theme.crimson_unlocked_badge': 'Karmesin-Alchemie aktiv',
+
+    'ai.quick_watch_order_lbl': 'Reihenfolge?',
+    'ai.quick_watch_order_prompt': 'Wie lautet die richtige Reihenfolge inklusive OVAs und Filmen?',
+    'ai.quick_filler_lbl': 'Filler-Guide?',
+    'ai.quick_filler_prompt': 'Gibt es Filler-Folgen und welche lassen sich überspringen?',
+    'ai.preset_concise_lbl': '+ Kurz & Stichpunkte',
+    'ai.preset_concise_prompt': 'Antworte kurz, direkt und in Stichpunkten.',
+    'ai.preset_unfinished_lbl': '+ Zuerst meine Mediathek',
+    'ai.preset_unfinished_prompt': 'Bevorzuge bei Empfehlungen angefangene Serien aus meiner Mediathek.',
+    'ai.preset_canon_filler_lbl': '+ Canon/Filler trennen',
+    'ai.preset_canon_filler_prompt': 'Trenne bei Reihenfolge-Fragen immer klar zwischen Canon- und Filler-Folgen.',
+    'ai.preset_psych_lbl': '+ Fokus auf Psycho',
+    'ai.preset_psych_prompt': 'Fokussiere dich auf Psychothriller, Mystery und tiefgründige Charaktere.',
+    'qr.chrome_flag_copied': 'Chrome-Flag-Adresse kopiert!',
+    'qr.firewall_note': 'Hinweis: Falls nicht erreichbar, erlaube Python (Port {port}) im privaten Netzwerk in der Windows-Firewall.',
+    'ai.global_quick_tonight_lbl': 'Was heute schauen?',
+    'ai.global_quick_tonight_prompt': 'Was soll ich heute Abend schauen? Schlage 2–3 passende Titel aus meiner Mediathek vor.',
+    'ai.global_quick_resume_lbl': 'Offene Serie fortsetzen?',
+    'ai.global_quick_resume_prompt': 'Welche meiner angefangenen Serien sollte ich als Nächstes weiterschauen? (Spoilerfrei)',
+    'ai.global_quick_notes_lbl': 'Nach meinen Notizen',
+    'ai.global_quick_notes_prompt': 'Welche Anime passen anhand meiner letzten Szenen- und Screenshot-Notizen zu mir?',
+    'ai.global_quick_guide_lbl': 'Alcheire-Hilfe',
+    'ai.global_quick_guide_prompt': 'Wie nutze ich die Alcheire-Kurzbefehle (Z Rückgängig, L Bildschirmsperre, Offline-Tresor)?',
+    'ai.mood_comedy_lbl': 'Leichte Komödie',
+    'ai.mood_comedy_prompt': 'Lockere, unterhaltsame Komödie oder Slice of Life',
+    'ai.mood_scifi_lbl': 'Kopfkino-Sci-Fi',
+    'ai.mood_scifi_prompt': 'Anspruchsvolle Sci-Fi, Zeitreisen oder Mystery-Thriller',
+    'ai.mood_action_prompt': 'Temporeiche Actionserie mit wenigen Folgen',
+    'ai.mood_dark_lbl': 'Düsteres Psycho-Drama',
+    'ai.mood_dark_prompt': 'Düsteres, atmosphärisches Psycho-Drama',
+    'setup.quick_q1': 'Wie sollten Ordner und Untertitel benannt sein?',
+    'setup.quick_q2': 'Wie verbinde ich mein Smartphone?',
+    'setup.quick_q3': 'Wie übertrage ich meine Daten auf eine neue SSD?',
+    'setup.quick_q4': 'Was tun, wenn ein Video oder Untertitel nicht erscheint?',
 
     'completed.title': 'Abgeschlossene Anime-Mediathek',
     'completed.desc': 'Alle vollständig gesehenen Anime-Serien werden hier aufgelistet.',
@@ -8908,6 +9376,29 @@ const I18N_DICT = {
     'settings.auto_stop_label': 'Bei Browser-Schluss automatisch stoppen',
     'settings.auto_stop_hint': 'Beim Schauen auf dem Handy deaktiviert lassen',
     'settings.shutdown_btn': 'Server beenden',
+    'lanPin.title': 'WLAN- / Handy-PIN',
+    'lanPin.desc': 'Optionale PIN beim Zugriff vom Smartphone im selben WLAN. Wenn deaktiviert, ist kein PIN nötig.',
+    'lanPin.status_on': 'Aktiv',
+    'lanPin.status_off': 'Aus',
+    'lanPin.status_env': 'Per Env verwaltet',
+    'lanPin.placeholder': '4-32 Zeichen PIN eingeben',
+    'lanPin.save_btn': 'Speichern',
+    'lanPin.remove_btn': 'PIN entfernen',
+    'lanPin.lock_btn': 'Sitzung sperren',
+    'lanPin.gate_title': 'WLAN-PIN erforderlich',
+    'lanPin.gate_desc': 'Gib die auf dem Host-PC festgelegte PIN ein, um über WLAN auf diese Bibliothek zuzugreifen.',
+    'lanPin.gate_placeholder': 'Passwort (PIN)',
+    'lanPin.gate_submit': 'Entsperren',
+    'lanPin.err_min': 'Die PIN muss mindestens 4 Zeichen lang sein.',
+    'lanPin.err_invalid': 'Falsche PIN. Verbleibende Versuche: {remaining}',
+    'lanPin.err_locked': 'Zu viele Versuche. Bitte in {sec} Sekunden erneut versuchen.',
+    'lanPin.err_generic': 'Überprüfung fehlgeschlagen. Bitte erneut versuchen.',
+    'lanPin.toast_saved': 'WLAN-PIN gespeichert. Bestehende Handy-Sitzungen wurden zurückgesetzt.',
+    'lanPin.toast_cleared': 'WLAN-PIN entfernt.',
+    'lanPin.toast_locked': 'Handy-Sitzung gesperrt.',
+    'lanPin.qr_badge_on': 'PIN-Schutz: Aktiv (PIN ist nicht im QR-Code enthalten)',
+    'lanPin.qr_badge_off': 'PIN-Schutz: Aus',
+    'lanPin.qr_manage_btn': 'PIN-Einstellung',
     'settings.lan_notice': 'Aus Sicherheitsgründen kann der Medienordner nur lokal (localhost) geändert werden.',
     'settings.backup_export': 'Vollständiges System-Backup als JSON exportieren',
     'settings.backup_import': 'Aus Backup-JSON-Datei wiederherstellen',
@@ -10627,17 +11118,65 @@ function getCurrentLanguage() {
 function t(key, vars = null) {
   const lang = getCurrentLanguage();
   const dict = I18N_DICT[lang] || I18N_DICT.en;
-  let str = (dict && Object.prototype.hasOwnProperty.call(dict, key))
-    ? dict[key]
-    : (Object.prototype.hasOwnProperty.call(I18N_DICT.en, key)
-        ? I18N_DICT.en[key]
-        : (Object.prototype.hasOwnProperty.call(I18N_DICT.tr, key) ? I18N_DICT.tr[key] : key));
+  let effectiveKey = key;
+  if (vars && typeof vars === 'object' && Object.prototype.hasOwnProperty.call(vars, 'count') && Number(vars.count) === 1) {
+    const oneKey = key + '_one';
+    if ((dict && Object.prototype.hasOwnProperty.call(dict, oneKey)) || Object.prototype.hasOwnProperty.call(I18N_DICT.en, oneKey)) {
+      effectiveKey = oneKey;
+    }
+  }
+  let str = (dict && Object.prototype.hasOwnProperty.call(dict, effectiveKey))
+    ? dict[effectiveKey]
+    : (Object.prototype.hasOwnProperty.call(I18N_DICT.en, effectiveKey)
+        ? I18N_DICT.en[effectiveKey]
+        : (Object.prototype.hasOwnProperty.call(I18N_DICT.tr, effectiveKey) ? I18N_DICT.tr[effectiveKey] : key));
   if (vars && typeof vars === 'object') {
     Object.keys(vars).forEach(k => {
       str = str.replaceAll('{' + k + '}', () => String(vars[k] ?? ''));
     });
   }
   return str;
+}
+
+const _GENRE_KEY_LOOKUP = Object.freeze({
+  'aksiyon': 'genre.action', 'action': 'genre.action',
+  'macera': 'genre.adventure', 'adventure': 'genre.adventure', 'abenteuer': 'genre.adventure',
+  'komedi': 'genre.comedy', 'comedy': 'genre.comedy', 'komödie': 'genre.comedy',
+  'dram': 'genre.drama', 'drama': 'genre.drama',
+  'ecchi': 'genre.ecchi',
+  'fantastik': 'genre.fantasy', 'fantezi': 'genre.fantasy', 'fantasy': 'genre.fantasy',
+  'korku': 'genre.horror', 'horror': 'genre.horror',
+  'mahou shoujo': 'genre.mahou_shoujo',
+  'mecha': 'genre.mecha', 'meka': 'genre.mecha',
+  'müzik': 'genre.music', 'muzik': 'genre.music', 'music': 'genre.music', 'musik': 'genre.music',
+  'gizem': 'genre.mystery', 'mystery': 'genre.mystery',
+  'psikolojik': 'genre.psychological', 'psychological': 'genre.psychological', 'psycho': 'genre.psychological',
+  'romantik': 'genre.romance', 'romantizm': 'genre.romance', 'romance': 'genre.romance', 'romanze': 'genre.romance',
+  'bilim kurgu': 'genre.scifi', 'sci-fi': 'genre.scifi', 'scifi': 'genre.scifi', 'science fiction': 'genre.scifi',
+  'yaşamdan kesitler': 'genre.slice_of_life', 'yasamdan kesitler': 'genre.slice_of_life', 'slice of life': 'genre.slice_of_life',
+  'spor': 'genre.sports', 'sports': 'genre.sports', 'sport': 'genre.sports',
+  'doğaüstü': 'genre.supernatural', 'dogaustu': 'genre.supernatural', 'supernatural': 'genre.supernatural', 'übernatürlich': 'genre.supernatural',
+  'gerilim': 'genre.thriller', 'thriller': 'genre.thriller', 'suspense': 'genre.thriller',
+  'tarihi': 'genre.historical', 'historical': 'genre.historical', 'historisch': 'genre.historical',
+  'siberpunk': 'genre.cyberpunk', 'cyberpunk': 'genre.cyberpunk',
+  'okul': 'genre.school', 'school': 'genre.school', 'schule': 'genre.school',
+  'askeri': 'genre.military', 'military': 'genre.military', 'militär': 'genre.military',
+  'seinen': 'genre.seinen', 'shounen': 'genre.shounen', 'shonen': 'genre.shounen',
+  'shoujo': 'genre.shoujo', 'shojo': 'genre.shoujo', 'josei': 'genre.josei',
+  'isekai': 'genre.isekai', 'suç': 'genre.crime', 'crime': 'genre.crime', 'krimi': 'genre.crime',
+  'uzay': 'genre.space', 'space': 'genre.space', 'weltraum': 'genre.space',
+  'dövüş sanatları': 'genre.martial_arts', 'martial arts': 'genre.martial_arts', 'kampfkunst': 'genre.martial_arts',
+  'oyun': 'genre.game', 'game': 'genre.game', 'spiel': 'genre.game',
+  'süper güç': 'genre.super_power', 'super power': 'genre.super_power', 'superkräfte': 'genre.super_power'
+});
+
+function translateGenreLabel(rawGenre) {
+  const clean = String(rawGenre || '').trim();
+  if (!clean) return '';
+  const norm = clean.toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ');
+  const key = _GENRE_KEY_LOOKUP[norm] || _GENRE_KEY_LOOKUP[clean.toLowerCase().replace(/\s+/g, ' ')];
+  if (key) return t(key);
+  return translateUiText(clean);
 }
 
 function translateUiText(rawText, langOverride = null) {
@@ -10910,12 +11449,17 @@ function refreshDynamicI18nViews() {
       if (wEpSyn) wEpSyn.textContent = getLocalizedSynopsis(currentAnime) || t('series.no_synopsis');
       const wTrSynBtn = document.getElementById('watchTranslateSynopsisBtn');
       if (wTrSynBtn) wTrSynBtn.classList.toggle('hidden', !shouldShowSynopsisTranslateBtn(currentAnime));
+      const wGenresEl = document.getElementById('watchAnimeGenres');
+      if (wGenresEl && Array.isArray(currentAnime.genres)) {
+        wGenresEl.innerHTML = currentAnime.genres.map(g => `<span class="text-[11px] px-2.5 py-1 rounded bg-zinc-800 text-zinc-300 border border-zinc-700/50">${escapeHtmlStr(translateGenreLabel(g))}</span>`).join('');
+      }
       renderEpisodePlaylist();
       if (typeof updateWatchedToggleBtn === 'function') updateWatchedToggleBtn();
       if (typeof updateSeriesToggleBtn === 'function') updateSeriesToggleBtn();
       if (typeof renderSubtitlePopover === 'function') renderSubtitlePopover();
       if (typeof updateSleepTimerUI === 'function') updateSleepTimerUI();
       if (typeof renderPlayerSettingsUI === 'function') renderPlayerSettingsUI();
+      if (typeof renderPlayerBarOverflowMenu === 'function') renderPlayerBarOverflowMenu();
     }
     if (typeof renderScrubMarkers === 'function') renderScrubMarkers();
     if (typeof renderCommandPaletteResults === 'function' && !document.getElementById('commandPaletteModal')?.classList.contains('hidden')) {
@@ -10928,6 +11472,7 @@ function refreshDynamicI18nViews() {
     if (typeof renderAlcheireAiDrawerMessages === 'function') renderAlcheireAiDrawerMessages();
     if (typeof syncSettingsModalLayoutUI === 'function') syncSettingsModalLayoutUI();
     else if (typeof updateGlobalSettingsCategorySummaries === 'function') updateGlobalSettingsCategorySummaries();
+    if (typeof syncActivePortLabels === 'function') syncActivePortLabels();
   } catch (e) {}
 }
 
@@ -10968,6 +11513,7 @@ if (typeof window !== 'undefined') {
     I18N_PHRASES,
     t,
     translateUiText,
+    translateGenreLabel,
     isGenericEpisodeTitle,
     formatEpisodeDisplayTitle,
     getLocalizedSynopsis,
@@ -10984,6 +11530,220 @@ if (typeof window !== 'undefined') {
 
     if (typeof window !== 'undefined') {
       window.anilistTokenState = window.anilistTokenState || { hasToken: false, maskedToken: '' };
+      window.lanAuthState = window.lanAuthState || { pinEnabled: false, authenticated: true, isLocalhost: true, envManaged: false };
+    }
+
+    function _lanTr(key, fallback, vars) {
+      if (typeof t === 'function') {
+        const out = t(key, vars);
+        if (out && out !== key) return out;
+      }
+      let s = String(fallback || '');
+      if (vars && typeof vars === 'object') {
+        Object.keys(vars).forEach((k) => { s = s.replace(`{${k}}`, String(vars[k])); });
+      }
+      return s;
+    }
+
+    function _clearClientCachesForLock() {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem('animestreamhub_cached_library_v1');
+          localStorage.removeItem('animestreamhub_watch_history_v1');
+        }
+      } catch (_) {}
+      try {
+        if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+          caches.keys().then((keys) => {
+            keys.forEach((k) => {
+              if (k.includes('api') || k.includes('poster')) {
+                caches.delete(k).catch(() => {});
+              }
+            });
+          }).catch(() => {});
+        }
+      } catch (_) {}
+    }
+
+    function showLanPinGate(reasonMsg = '') {
+      if (typeof document === 'undefined') return;
+      _clearClientCachesForLock();
+      const modal = document.getElementById('lanPinGateModal');
+      if (modal) modal.classList.remove('hidden');
+      const errEl = document.getElementById('lanPinUnlockError');
+      if (errEl) errEl.textContent = String(reasonMsg || '');
+      const inp = document.getElementById('lanPinUnlockInput');
+      if (inp) {
+        inp.value = '';
+        setTimeout(() => { try { inp.focus(); } catch (_) {} }, 50);
+      }
+    }
+
+    function hideLanPinGate() {
+      if (typeof document === 'undefined') return;
+      const modal = document.getElementById('lanPinGateModal');
+      if (modal) modal.classList.add('hidden');
+      const errEl = document.getElementById('lanPinUnlockError');
+      if (errEl) errEl.textContent = '';
+    }
+
+    async function checkLanAuthStatus() {
+      const state = (typeof window !== 'undefined')
+        ? (window.lanAuthState = window.lanAuthState || { pinEnabled: false, authenticated: true, isLocalhost: true, envManaged: false })
+        : { pinEnabled: false, authenticated: true, isLocalhost: true, envManaged: false };
+      if (typeof isStandaloneFileMode === 'function' && isStandaloneFileMode()) return state;
+      try {
+        const res = await fetch('/api/lan-auth/status', { credentials: 'same-origin', cache: 'no-store' });
+        if (!res.ok) return state;
+        const data = await res.json().catch(() => ({}));
+        state.pinEnabled = Boolean(data.pinEnabled);
+        state.authenticated = Boolean(data.authenticated);
+        state.isLocalhost = Boolean(data.isLocalhost);
+        state.envManaged = Boolean(data.envManaged);
+      } catch (_) {}
+      return state;
+    }
+
+    async function submitLanPinUnlock(ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      const inp = document.getElementById('lanPinUnlockInput');
+      const btn = document.getElementById('lanPinUnlockSubmitBtn');
+      const errEl = document.getElementById('lanPinUnlockError');
+      const pin = inp ? String(inp.value || '').trim() : '';
+      if (pin.length < 4) {
+        if (errEl) errEl.textContent = _lanTr('lanPin.err_min', 'PIN must be at least 4 characters.');
+        return;
+      }
+      if (btn) btn.disabled = true;
+      if (errEl) errEl.textContent = '';
+      try {
+        const res = await fetch('/api/lan-auth/verify', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'Alcheire' },
+          body: JSON.stringify({ pin })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.authenticated) {
+          window.lanAuthState.authenticated = true;
+          window.lanAuthState.pinEnabled = Boolean(data.pinEnabled);
+          hideLanPinGate();
+          if (typeof window.onLanPinUnlocked === 'function') {
+            window.onLanPinUnlocked();
+          } else {
+            window.location.reload();
+          }
+          return;
+        }
+        if (res.status === 429) {
+          if (errEl) errEl.textContent = _lanTr('lanPin.err_locked', 'Too many attempts. Try again in {sec} seconds.', { sec: Number(data.retryAfter || 60) });
+        } else if (res.status === 401) {
+          if (errEl) errEl.textContent = _lanTr('lanPin.err_invalid', 'Incorrect PIN. Remaining attempts: {remaining}', { remaining: Number(data.remainingAttempts ?? 0) });
+        } else {
+          if (errEl) errEl.textContent = String(data.error || _lanTr('lanPin.err_generic', 'Verification failed. Please try again.'));
+        }
+      } catch (_) {
+        if (errEl) errEl.textContent = _lanTr('lanPin.err_generic', 'Verification failed. Please try again.');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function logoutLanPinSession() {
+      try {
+        await fetch('/api/lan-auth/logout', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'Alcheire' }
+        });
+      } catch (_) {}
+      if (typeof window !== 'undefined' && window.lanAuthState) {
+        window.lanAuthState.authenticated = false;
+      }
+      _clearClientCachesForLock();
+      if (typeof showFloatingToast === 'function') {
+        showFloatingToast(_lanTr('lanPin.toast_locked', 'Phone session locked.'));
+      }
+      showLanPinGate();
+    }
+
+    async function syncLanPinSettingsUI() {
+      const st = await checkLanAuthStatus();
+      const sec = document.getElementById('gsetLanPinSection');
+      const controls = document.getElementById('gsetLanPinControls');
+      const badge = document.getElementById('gsetLanPinStatusBadge');
+      const clearBtn = document.getElementById('gsetLanPinClearBtn');
+      const lockBtn = document.getElementById('gsetLanPinLockBtn');
+      const qrBadge = document.getElementById('mobileQrPinStatusBadge');
+      const qrManageBtn = document.getElementById('mobileQrManagePinBtn');
+
+      if (sec) sec.classList.toggle('hidden', !st.isLocalhost);
+      if (controls) controls.classList.toggle('hidden', Boolean(st.envManaged));
+      if (badge) {
+        if (st.envManaged) {
+          badge.textContent = _lanTr('lanPin.status_env', 'Env-managed');
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-950/50 border border-amber-700/60 text-amber-200';
+        } else if (st.pinEnabled) {
+          badge.textContent = _lanTr('lanPin.status_on', 'Active');
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-950/50 border border-emerald-700/60 text-emerald-200';
+        } else {
+          badge.textContent = _lanTr('lanPin.status_off', 'Off');
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-900 border border-zinc-700 text-zinc-400';
+        }
+      }
+      if (clearBtn) clearBtn.classList.toggle('hidden', !st.pinEnabled || Boolean(st.envManaged));
+      if (lockBtn) lockBtn.classList.toggle('hidden', Boolean(st.isLocalhost) || !st.pinEnabled || !st.authenticated);
+      if (qrBadge) {
+        qrBadge.textContent = st.pinEnabled
+          ? _lanTr('lanPin.qr_badge_on', 'PIN protection: Active (PIN is not included in the QR code)')
+          : _lanTr('lanPin.qr_badge_off', 'PIN protection: Off');
+      }
+      if (qrManageBtn) qrManageBtn.classList.toggle('hidden', !st.isLocalhost);
+    }
+
+    async function saveLanPinFromSettings() {
+      const inp = document.getElementById('gsetLanPinInput');
+      const pin = inp ? String(inp.value || '').trim() : '';
+      if (pin.length < 4 || pin.length > 32) {
+        if (typeof showFloatingToast === 'function') showFloatingToast(_lanTr('lanPin.err_min', 'PIN must be at least 4 characters.'));
+        return;
+      }
+      try {
+        const res = await apiFetch('/api/lan-auth/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'set', pin })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (typeof showFloatingToast === 'function') showFloatingToast(String(data.error || _lanTr('lanPin.err_generic', 'Operation failed.')));
+          return;
+        }
+        if (inp) inp.value = '';
+        await syncLanPinSettingsUI();
+        if (typeof showFloatingToast === 'function') showFloatingToast(_lanTr('lanPin.toast_saved', 'Wi-Fi PIN saved.'));
+      } catch (_) {
+        if (typeof showFloatingToast === 'function') showFloatingToast(_lanTr('lanPin.err_generic', 'Operation failed.'));
+      }
+    }
+
+    async function clearLanPinFromSettings() {
+      try {
+        const res = await apiFetch('/api/lan-auth/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'clear' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (typeof showFloatingToast === 'function') showFloatingToast(String(data.error || _lanTr('lanPin.err_generic', 'Operation failed.')));
+          return;
+        }
+        await syncLanPinSettingsUI();
+        if (typeof showFloatingToast === 'function') showFloatingToast(_lanTr('lanPin.toast_cleared', 'Wi-Fi PIN removed.'));
+      } catch (_) {
+        if (typeof showFloatingToast === 'function') showFloatingToast(_lanTr('lanPin.err_generic', 'Operation failed.'));
+      }
     }
 
     async function apiFetch(url, opts = {}) {
@@ -11021,11 +11781,21 @@ if (typeof window !== 'undefined') {
       }
 
       try {
-        return await fetch(url, {
+        const resp = await fetch(url, {
           ...restOpts,
+          credentials: restOpts.credentials || 'same-origin',
           headers,
           signal: ctrl ? ctrl.signal : externalSignal
         });
+        if (resp && resp.status === 401 && !String(url || '').includes('/api/lan-auth/')) {
+          try {
+            const errData = await resp.clone().json().catch(() => ({}));
+            if (errData && errData.errorCode === 'LAN_PIN_REQUIRED' && typeof showLanPinGate === 'function') {
+              showLanPinGate(errData.error || '');
+            }
+          } catch (_) {}
+        }
+        return resp;
       } finally {
         if (timer !== null) clearTimeout(timer);
         if (externalSignal && onExternalAbort && typeof externalSignal.removeEventListener === 'function') {
@@ -12201,7 +12971,6 @@ if (typeof window !== 'undefined') {
       const bAll = document.getElementById('badgeCountAll');
       const bActive = document.getElementById('badgeCountActive');
       const bComp = document.getElementById('badgeCountCompleted');
-      const qComp = document.getElementById('quickCompletedCount');
       const shelfBadge = document.getElementById('completedShelfBadge');
       const sAnimeEl = document.getElementById('statsAnimeCount');
       const sEpEl = document.getElementById('statsEpisodeCount');
@@ -12210,7 +12979,6 @@ if (typeof window !== 'undefined') {
       if (bActive) bActive.textContent = activeCount;
       if (bComp) bComp.textContent = completedCount;
       if (typeof updateWatchlistBadgeCount === 'function') updateWatchlistBadgeCount();
-      if (qComp) qComp.textContent = '(' + completedCount + ')';
       if (shelfBadge) shelfBadge.textContent = t('catalog.series_count', { count: completedCount });
       const srvAnimeCnt = sAnimeEl && sAnimeEl.dataset.serverCount ? Number(sAnimeEl.dataset.serverCount) : totalCount;
       const srvEpCnt = sEpEl && sEpEl.dataset.serverCount ? Number(sEpEl.dataset.serverCount) : totalEpsEstimate;
@@ -12218,39 +12986,11 @@ if (typeof window !== 'undefined') {
       if (sEpEl) sEpEl.textContent = t('catalog.episode_count', { count: srvEpCnt });
     }
 
-    function _ensureCardArcsSymbol() {
-      if (typeof document === 'undefined') return;
-      if (document.getElementById('alcheireCardArcsSymbol')) return;
-      const host = document.body || document.documentElement;
-      if (!host) return;
-      const ns = 'http://www.w3.org/2000/svg';
-      const wrapper = document.createElementNS(ns, 'svg');
-      wrapper.setAttribute('aria-hidden', 'true');
-      wrapper.style.position = 'absolute';
-      wrapper.style.width = '0';
-      wrapper.style.height = '0';
-      wrapper.style.overflow = 'hidden';
-      wrapper.innerHTML = '<defs><symbol id="alcheireCardArcsSymbol" viewBox="0 0 200 300" preserveAspectRatio="none">' +
-        '<path pathLength="100" class="arc-halo" d="M 2 54 L 13 42 L 18 47 L 31 28 L 41 33 L 58 14 L 74 4" />' +
-        '<path pathLength="100" class="arc-mid" d="M 2 54 L 13 42 L 18 47 L 31 28 L 41 33 L 58 14 L 74 4" />' +
-        '<path pathLength="100" class="arc-core" d="M 2 54 L 13 42 L 18 47 L 31 28 L 41 33 L 58 14 L 74 4" />' +
-        '<path pathLength="100" class="arc-branch arc-branch-mid" d="M 31 28 L 24 14 L 32 4 M 41 33 L 54 38 L 67 27" />' +
-        '<path pathLength="100" class="arc-branch arc-branch-core" d="M 31 28 L 24 14 L 32 4 M 41 33 L 54 38 L 67 27" />' +
-        '<path pathLength="100" class="arc-halo" d="M 198 242 L 186 254 L 181 249 L 166 269 L 156 264 L 138 286 L 122 296" />' +
-        '<path pathLength="100" class="arc-mid" d="M 198 242 L 186 254 L 181 249 L 166 269 L 156 264 L 138 286 L 122 296" />' +
-        '<path pathLength="100" class="arc-core" d="M 198 242 L 186 254 L 181 249 L 166 269 L 156 264 L 138 286 L 122 296" />' +
-        '<path pathLength="100" class="arc-branch arc-branch-mid" d="M 166 269 L 173 284 L 164 295 M 156 264 L 142 259 L 130 271" />' +
-        '<path pathLength="100" class="arc-branch arc-branch-core" d="M 166 269 L 173 284 L 164 295 M 156 264 L 142 259 L 130 271" />' +
-        '</symbol></defs>';
-      host.appendChild(wrapper);
-    }
-
     /**
      * Build a shared catalog card element used across both the main catalog
      * grid and the completed series shelf for consistent styling.
      */
     function createCatalogCardElement(anime, stats) {
-      _ensureCardArcsSymbol();
       const card = document.createElement('div');
       card.className = 'ash-card anime-card cursor-pointer flex flex-col group';
       card.onclick = () => openSeriesDetail(anime.id);
@@ -12304,12 +13044,11 @@ if (typeof window !== 'undefined') {
       card.innerHTML = `
         <div class="ash-card-poster aspect-[2/3] relative rounded-xl overflow-hidden">
           <img src="${escapeHtmlStr(posterSrc)}" data-fallback-src="${escapeHtmlStr(fallbackSvg)}" alt="${escapeHtmlStr(anime.title)}" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]" onerror="if(!this.dataset.fb&&this.dataset.fallbackSrc){this.dataset.fb='1';this.src=this.dataset.fallbackSrc;}else{this.onerror=null;this.style.visibility='hidden';}">
-          <svg class="alcheire-card-arcs" viewBox="0 0 200 300" preserveAspectRatio="none" aria-hidden="true"><use href="#alcheireCardArcsSymbol"></use></svg>
           ${topLeftTagHtml}
           <div class="absolute top-2 right-2">
             <span class="text-[10px] font-semibold text-amber-300 bg-black/65 backdrop-blur-sm px-1.5 py-0.5 rounded">★ ${escapeHtmlStr(anime.rating || '8.0')}</span>
           </div>
-          <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent pt-8 pb-2.5 px-2.5 flex items-end justify-between gap-1.5">
+          <div class="absolute inset-x-0 bottom-0 min-h-[28%] bg-gradient-to-t from-black/85 via-black/40 to-transparent pt-10 pb-2.5 px-2.5 flex items-end justify-between gap-1.5">
             <div class="min-w-0 truncate">${completionBadge}</div>
             <div class="flex items-center gap-1 shrink-0">${archiveActionHtml}${quickPlayBtnHtml}</div>
           </div>
@@ -13026,7 +13765,9 @@ if (typeof window !== 'undefined') {
         const maxV = Math.max(1, sorted[0][1]);
         el.innerHTML = sorted.map(([label, val]) => {
           const pct = Math.max(8, Math.round((val / maxV) * 100));
-          const dispLbl = (localizeLabel && typeof translateUiText === 'function') ? translateUiText(label) : label;
+          const dispLbl = localizeLabel
+            ? (typeof translateGenreLabel === 'function' ? translateGenreLabel(label) : (typeof translateUiText === 'function' ? translateUiText(label) : label))
+            : label;
           return `
             <div class="space-y-1">
               <div class="flex items-center justify-between text-[11px]">
@@ -13512,7 +14253,7 @@ if (typeof window !== 'undefined') {
                 <div class="font-bold text-white truncate" title="${escapeHtmlStr(r.title)}">${escapeHtmlStr(r.title)}</div>
                 <div class="text-[10px] text-zinc-400">${escapeHtmlStr(t('catalog.rec_card_meta', { year: r.year || '—', eps: r.episodes || '?', score: r.score || '—' }))}</div>
                 <div class="text-[10px] text-accent truncate">${escapeHtmlStr(r.reasonTitle ? t('catalog.rec_reason_short', { title: r.reasonTitle }) : '')}</div>
-                <div class="flex flex-wrap gap-1 pt-0.5">${(r.genres || []).slice(0, 3).map(g => `<span class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[9px]">${escapeHtmlStr(g)}</span>`).join('')}</div>
+                <div class="flex flex-wrap gap-1 pt-0.5">${(r.genres || []).slice(0, 3).map(g => `<span class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[9px]">${escapeHtmlStr(typeof translateGenreLabel === 'function' ? translateGenreLabel(g) : g)}</span>`).join('')}</div>
               </div>
             </div>
             <div class="flex flex-col items-end gap-1.5 shrink-0">
@@ -13752,7 +14493,7 @@ if (typeof window !== 'undefined') {
                 ${metaParts ? `<div class="text-[10px] text-zinc-400 truncate">${escapeHtmlStr(metaParts)}</div>` : ''}
                 <div class="flex flex-wrap gap-1 pt-0.5">
                   ${inLib ? `<span class="px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-800/60 text-emerald-300 text-[9px] font-semibold">${escapeHtmlStr(t('watchlist.in_library_tag'))}</span>` : ''}
-                  ${(item.genres || []).slice(0, 2).map(g => `<span class="px-1.5 py-0.5 rounded bg-zinc-800/90 text-zinc-400 text-[9px]">${escapeHtmlStr(g)}</span>`).join('')}
+                  ${(item.genres || []).slice(0, 2).map(g => `<span class="px-1.5 py-0.5 rounded bg-zinc-800/90 text-zinc-400 text-[9px]">${escapeHtmlStr(typeof translateGenreLabel === 'function' ? translateGenreLabel(g) : g)}</span>`).join('')}
                 </div>
               </div>
             </div>
@@ -14060,7 +14801,7 @@ if (typeof window !== 'undefined') {
                 <div class="flex flex-wrap items-center gap-1">
                   <span class="px-1.5 py-0.5 rounded border text-[9px] font-semibold ${pInfo.cls}">${pInfo.label}</span>
                   ${matchedLib ? `<span class="px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-800/70 text-emerald-300 text-[9px] font-semibold">${escapeHtmlStr(t('watchlist.in_library_check'))}</span>` : ''}
-                  ${(item.genres || []).slice(0, 3).map(g => `<span class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400 text-[9px]">${escapeHtmlStr(g)}</span>`).join('')}
+                  ${(item.genres || []).slice(0, 3).map(g => `<span class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400 text-[9px]">${escapeHtmlStr(typeof translateGenreLabel === 'function' ? translateGenreLabel(g) : g)}</span>`).join('')}
                 </div>
               </div>
             </div>
@@ -14769,7 +15510,7 @@ if (typeof window !== 'undefined') {
       const genreEl = document.getElementById('seriesHeroGenres');
       if (genreEl) {
         const genres = Array.isArray(anime.genres) ? anime.genres : [];
-        genreEl.innerHTML = genres.map(g => `<span class="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-zinc-300 text-[11px]">${escapeHtmlStr(translateUiText(g))}</span>`).join('');
+        genreEl.innerHTML = genres.map(g => `<span class="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-zinc-300 text-[11px]">${escapeHtmlStr(typeof translateGenreLabel === 'function' ? translateGenreLabel(g) : translateUiText(g))}</span>`).join('');
       }
 
       const synEl = document.getElementById('seriesHeroSynopsis');
@@ -14932,8 +15673,6 @@ if (typeof window !== 'undefined') {
           parts.push(t('series.missing_sequels_part', { list: missingSequels.join(', ') }));
         }
         txtEl.textContent = parts.join(' • ');
-        const dlBtn = document.getElementById('seriesDownloadMissingBtn');
-        if (dlBtn) dlBtn.classList.toggle('hidden', missingItems.length === 0 && missingSequels.length === 0);
         banner.classList.remove('hidden');
         dismissedBar.classList.add('hidden');
       } else if (hasMissingAny && dismissed) {
@@ -15998,7 +16737,7 @@ if (typeof window !== 'undefined') {
       const genresContainer = document.getElementById('watchAnimeGenres');
       if (genresContainer) {
         genresContainer.innerHTML = (currentAnime.genres || []).map(g => `
-        <span class="text-[11px] px-2.5 py-1 rounded bg-zinc-800 text-zinc-300 border border-zinc-700/50">${escapeHtmlStr(g)}</span>
+        <span class="text-[11px] px-2.5 py-1 rounded bg-zinc-800 text-zinc-300 border border-zinc-700/50">${escapeHtmlStr(typeof translateGenreLabel === 'function' ? translateGenreLabel(g) : g)}</span>
       `).join('');
       }
 
@@ -16479,8 +17218,6 @@ if (typeof window !== 'undefined') {
         if (typeof _activePlaybackSession !== 'undefined' && _activePlaybackSession) {
           _activePlaybackSession.loading = false;
         }
-        const loadingEl = document.getElementById('playerLoadingOverlay');
-        if (loadingEl) loadingEl.classList.add('hidden');
         if (!hasSrc) return;
         const err = video.error;
         const code = err ? err.code : 0;
@@ -16634,7 +17371,10 @@ if (typeof window !== 'undefined') {
       if (typeof applyLoadedPlayerComfortSettings === 'function') applyLoadedPlayerComfortSettings();
       if (typeof ResizeObserver === 'function' && !window.__ashPlayerOverlayRO) {
         try {
-          const ro = new ResizeObserver(() => syncPlayerOverlaySafeArea());
+          const ro = new ResizeObserver(() => {
+            syncPlayerOverlaySafeArea();
+            if (typeof syncPlayerControlBarLayout === 'function') syncPlayerControlBarLayout();
+          });
           const pc = document.getElementById('playerContainer');
           const pctrl = document.getElementById('playerControls');
           if (pc) ro.observe(pc);
@@ -16644,25 +17384,45 @@ if (typeof window !== 'undefined') {
       }
       if (!window.__ashPlayerResizeBound) {
         window.__ashPlayerResizeBound = true;
-        window.addEventListener('resize', syncPlayerOverlaySafeArea, { passive: true });
-        window.addEventListener('orientationchange', () => {
-          setTimeout(syncPlayerOverlaySafeArea, 120);
+        window.addEventListener('resize', () => {
+          syncPlayerOverlaySafeArea();
+          if (typeof syncPlayerControlBarLayout === 'function') syncPlayerControlBarLayout();
+          if (typeof _syncOpenPlayerPopoverPortal === 'function') _syncOpenPlayerPopoverPortal();
         }, { passive: true });
+        window.addEventListener('orientationchange', () => {
+          setTimeout(() => {
+            syncPlayerOverlaySafeArea();
+            if (typeof syncPlayerControlBarLayout === 'function') syncPlayerControlBarLayout();
+            if (typeof _syncOpenPlayerPopoverPortal === 'function') _syncOpenPlayerPopoverPortal();
+          }, 120);
+        }, { passive: true });
+        document.addEventListener('fullscreenchange', () => {
+          setTimeout(() => {
+            syncPlayerOverlaySafeArea();
+            if (typeof syncPlayerControlBarLayout === 'function') syncPlayerControlBarLayout();
+            if (typeof _syncOpenPlayerPopoverPortal === 'function') _syncOpenPlayerPopoverPortal();
+          }, 60);
+        });
       }
       syncPlayerOverlaySafeArea();
+      if (typeof syncPlayerControlBarLayout === 'function') syncPlayerControlBarLayout();
       document.addEventListener('click', (e) => {
-        const wrap = document.getElementById('subtitleMenuWrap');
-        if (wrap && !wrap.contains(e.target)) {
-          closeSubtitlePopover();
-        }
-        const toolsWrap = document.getElementById('toolsMenuWrap');
-        if (toolsWrap && !toolsWrap.contains(e.target)) {
-          if (typeof closeToolsPopover === 'function') closeToolsPopover();
-        }
-        const psetWrap = document.getElementById('playerSettingsWrap');
-        if (psetWrap && !psetWrap.contains(e.target)) {
-          if (typeof closePlayerSettingsPopover === 'function') closePlayerSettingsPopover();
-        }
+        const pairs = [
+          ['subtitleMenuWrap', 'subtitlePopover', () => closeSubtitlePopover()],
+          ['captureMenuWrap', 'capturePopover', () => { if (typeof closeCapturePopover === 'function') closeCapturePopover(); }],
+          ['toolsMenuWrap', 'toolsPopover', () => { if (typeof closeToolsPopover === 'function') closeToolsPopover(); }],
+          ['playerSettingsWrap', 'playerSettingsPopover', () => { if (typeof closePlayerSettingsPopover === 'function') closePlayerSettingsPopover(); }],
+          ['playerBarOverflowWrap', 'playerBarOverflowPopover', () => { if (typeof closePlayerBarOverflowPopover === 'function') closePlayerBarOverflowPopover(); }]
+        ];
+        pairs.forEach(([wrapId, popId, closeFn]) => {
+          const wrap = document.getElementById(wrapId);
+          const pop = document.getElementById(popId);
+          const insideWrap = wrap && wrap.contains(e.target);
+          const insidePop = pop && pop.contains(e.target);
+          if (!insideWrap && !insidePop) {
+            closeFn();
+          }
+        });
       });
       if (typeof initScrubMarkerHoverPreview === 'function') initScrubMarkerHoverPreview();
       if (typeof initPlayerDoubleTapAndDblClick === 'function') initPlayerDoubleTapAndDblClick();
@@ -16916,9 +17676,115 @@ if (typeof window !== 'undefined') {
       );
     }
 
+    const _PLAYER_POPOVER_IDS = ['toolsPopover', 'subtitlePopover', 'capturePopover', 'playerSettingsPopover', 'playerBarOverflowPopover'];
+    const _playerPopoverHomeMap = new Map();
+
+    function _shouldUseMobilePopoverPortal() {
+      const w = (typeof window !== 'undefined' && Number.isFinite(Number(window.innerWidth))) ? Number(window.innerWidth) : 1024;
+      if (w >= 640) return false;
+      const container = document.getElementById('playerContainer');
+      if (container && (container.classList.contains('ash-force-landscape') || container.classList.contains('ash-force-landscape-reverse'))) {
+        return false;
+      }
+      return true;
+    }
+
+    function _ensurePlayerPopoverBackdrop(host) {
+      let bd = document.getElementById('playerPopoverBackdrop');
+      if (!bd) {
+        bd = document.createElement('div');
+        bd.id = 'playerPopoverBackdrop';
+        bd.setAttribute('aria-hidden', 'true');
+        bd.onclick = (ev) => {
+          if (ev) ev.stopPropagation();
+          closeAllPlayerPopovers();
+        };
+      }
+      if (host && bd.parentNode !== host) {
+        host.appendChild(bd);
+      }
+      return bd;
+    }
+
+    function _removePlayerPopoverBackdrop() {
+      const bd = document.getElementById('playerPopoverBackdrop');
+      if (bd && bd.parentNode) bd.parentNode.removeChild(bd);
+    }
+
+    function _mountPlayerPopover(popId) {
+      const pop = document.getElementById(popId);
+      if (!pop) return;
+      if (!_playerPopoverHomeMap.has(popId) && pop.parentNode) {
+        _playerPopoverHomeMap.set(popId, { parent: pop.parentNode, nextSibling: pop.nextSibling });
+      }
+      pop.classList.remove('hidden');
+      const container = document.getElementById('playerContainer');
+      if (container) container.classList.add('ash-popover-open');
+      if (_shouldUseMobilePopoverPortal()) {
+        const host = (typeof _getFullscreenElement === 'function' ? _getFullscreenElement() : null) || document.body;
+        if (host) {
+          _ensurePlayerPopoverBackdrop(host);
+          pop.style.maxHeight = '';
+          pop.classList.add('ash-popover-portaled');
+          if (pop.parentNode !== host) host.appendChild(pop);
+        }
+      } else {
+        const home = _playerPopoverHomeMap.get(popId);
+        pop.classList.remove('ash-popover-portaled');
+        if (home && home.parent && pop.parentNode !== home.parent) {
+          if (home.nextSibling && home.nextSibling.parentNode === home.parent) {
+            home.parent.insertBefore(pop, home.nextSibling);
+          } else {
+            home.parent.appendChild(pop);
+          }
+        }
+        _removePlayerPopoverBackdrop();
+      }
+    }
+
+    function _unmountPlayerPopover(popId) {
+      const pop = document.getElementById(popId);
+      if (pop) {
+        pop.classList.add('hidden');
+        pop.classList.remove('ash-popover-portaled');
+        const home = _playerPopoverHomeMap.get(popId);
+        if (home && home.parent && pop.parentNode !== home.parent) {
+          if (home.nextSibling && home.nextSibling.parentNode === home.parent) {
+            home.parent.insertBefore(pop, home.nextSibling);
+          } else {
+            home.parent.appendChild(pop);
+          }
+        }
+      }
+      if (!isAnyPlayerPopoverOpen()) {
+        _removePlayerPopoverBackdrop();
+        const container = document.getElementById('playerContainer');
+        if (container) container.classList.remove('ash-popover-open');
+      }
+    }
+
+    function _syncOpenPlayerPopoverPortal() {
+      _PLAYER_POPOVER_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) {
+          _mountPlayerPopover(id);
+          if (id === 'toolsPopover' && !_shouldUseMobilePopoverPortal() && typeof positionToolsPopover === 'function') {
+            positionToolsPopover();
+          }
+        }
+      });
+    }
+
+    function closeAllPlayerPopovers() {
+      if (typeof closeSubtitlePopover === 'function') closeSubtitlePopover();
+      if (typeof closeCapturePopover === 'function') closeCapturePopover();
+      if (typeof closeToolsPopover === 'function') closeToolsPopover();
+      if (typeof closePlayerSettingsPopover === 'function') closePlayerSettingsPopover();
+      if (typeof closePlayerBarOverflowPopover === 'function') closePlayerBarOverflowPopover();
+    }
+
     function isAnyPlayerPopoverOpen() {
-      const ids = ['toolsPopover', 'subtitlePopover', 'capturePopover', 'playerSettingsPopover'];
-      return ids.some(id => {
+      return _PLAYER_POPOVER_IDS.some(id => {
         const el = document.getElementById(id);
         return Boolean(el && !el.classList.contains('hidden'));
       });
@@ -16966,10 +17832,7 @@ if (typeof window !== 'undefined') {
         container.classList.remove('ash-controls-visible');
       }
       syncPlayerOverlaySafeArea();
-      if (typeof closeSubtitlePopover === 'function') closeSubtitlePopover();
-      if (typeof closeCapturePopover === 'function') closeCapturePopover();
-      if (typeof closeToolsPopover === 'function') closeToolsPopover();
-      if (typeof closePlayerSettingsPopover === 'function') closePlayerSettingsPopover();
+      closeAllPlayerPopovers();
     }
 
     function handleCenterPlayButtonClick(event) {
@@ -17492,15 +18355,16 @@ if (typeof window !== 'undefined') {
       if (typeof closeCapturePopover === 'function') closeCapturePopover();
       if (typeof closeToolsPopover === 'function') closeToolsPopover();
       if (typeof closePlayerSettingsPopover === 'function') closePlayerSettingsPopover();
+      if (typeof closePlayerBarOverflowPopover === 'function') closePlayerBarOverflowPopover();
       const pop = document.getElementById('subtitlePopover');
       if (!pop) return;
       const isHidden = pop.classList.contains('hidden');
       if (isHidden) {
         renderSubtitlePopover();
-        pop.classList.remove('hidden');
+        _mountPlayerPopover('subtitlePopover');
         if (typeof wakePlayerControls === 'function') wakePlayerControls();
       } else {
-        pop.classList.add('hidden');
+        _unmountPlayerPopover('subtitlePopover');
         if (typeof wakePlayerControls === 'function') wakePlayerControls();
       }
     }
@@ -17508,7 +18372,7 @@ if (typeof window !== 'undefined') {
     function closeSubtitlePopover() {
       const pop = document.getElementById('subtitlePopover');
       const wasOpen = Boolean(pop && !pop.classList.contains('hidden'));
-      if (pop) pop.classList.add('hidden');
+      _unmountPlayerPopover('subtitlePopover');
       if (wasOpen && typeof wakePlayerControls === 'function') wakePlayerControls();
     }
 
@@ -18420,8 +19284,11 @@ if (typeof window !== 'undefined') {
       userSettings.player.theaterMode = !userSettings.player.theaterMode;
       applyTheaterModeLayout(userSettings.player.theaterMode);
       saveUserSettings();
-      if (typeof syncPlayerOverlaySafeArea === 'function') {
-        requestAnimationFrame(syncPlayerOverlaySafeArea);
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          if (typeof syncPlayerOverlaySafeArea === 'function') syncPlayerOverlaySafeArea();
+          if (typeof syncPlayerControlBarLayout === 'function') syncPlayerControlBarLayout();
+        });
       }
     }
 
@@ -18813,6 +19680,7 @@ if (typeof window !== 'undefined') {
 
         _animePurgeModalResolver = resolve;
         modal.classList.remove('hidden');
+      if (typeof syncLanPinSettingsUI === 'function') syncLanPinSettingsUI();
       });
     }
 
@@ -19117,6 +19985,7 @@ if (typeof window !== 'undefined') {
         qrImg.removeAttribute('src');
       }
       modal.classList.remove('hidden');
+      if (typeof syncLanPinSettingsUI === 'function') syncLanPinSettingsUI();
 
       let resolvedUrl = '';
       try {
@@ -19210,22 +20079,23 @@ if (typeof window !== 'undefined') {
       closeSubtitlePopover();
       if (typeof closeToolsPopover === 'function') closeToolsPopover();
       if (typeof closePlayerSettingsPopover === 'function') closePlayerSettingsPopover();
+      if (typeof closePlayerBarOverflowPopover === 'function') closePlayerBarOverflowPopover();
       const pop = document.getElementById('capturePopover');
       if (!pop) return;
       const wasHidden = pop.classList.contains('hidden');
       if (wasHidden) {
         renderCapturePopover();
-        pop.classList.remove('hidden');
+        _mountPlayerPopover('capturePopover');
         if (typeof wakePlayerControls === 'function') wakePlayerControls();
       } else {
-        pop.classList.add('hidden');
+        _unmountPlayerPopover('capturePopover');
       }
     }
 
     function closeCapturePopover() {
       const pop = document.getElementById('capturePopover');
       const wasOpen = Boolean(pop && !pop.classList.contains('hidden'));
-      if (pop) pop.classList.add('hidden');
+      _unmountPlayerPopover('capturePopover');
       if (wasOpen && typeof wakePlayerControls === 'function') wakePlayerControls();
     }
 
@@ -19531,6 +20401,7 @@ if (typeof window !== 'undefined') {
       if (!modal) return;
       _mountModalForCurrentViewport(modal);
       modal.classList.remove('hidden');
+      if (typeof syncLanPinSettingsUI === 'function') syncLanPinSettingsUI();
       if (capBtn) {
         if (video && video.videoWidth && currentAnime) capBtn.classList.remove('hidden');
         else capBtn.classList.add('hidden');
@@ -19817,6 +20688,10 @@ if (typeof window !== 'undefined') {
       const btn = document.getElementById('toolsMenuBtn');
       const container = document.getElementById('playerContainer');
       if (!pop || pop.classList.contains('hidden')) return;
+      if (pop.classList.contains('ash-popover-portaled')) {
+        pop.style.maxHeight = '';
+        return;
+      }
       if (container && (container.classList.contains('ash-force-landscape') || container.classList.contains('ash-force-landscape-reverse'))) {
         pop.style.maxHeight = Math.max(160, Math.floor((window.innerWidth || 360) - 76)) + 'px';
         return;
@@ -19848,6 +20723,7 @@ if (typeof window !== 'undefined') {
       if (typeof closeSubtitlePopover === 'function') closeSubtitlePopover();
       if (typeof closeCapturePopover === 'function') closeCapturePopover();
       if (typeof closePlayerSettingsPopover === 'function') closePlayerSettingsPopover();
+      if (typeof closePlayerBarOverflowPopover === 'function') closePlayerBarOverflowPopover();
       const pop = document.getElementById('toolsPopover');
       const btn = document.getElementById('toolsMenuBtn');
       if (!pop) return;
@@ -19858,7 +20734,7 @@ if (typeof window !== 'undefined') {
         syncVideoFilterControlsUI();
         updatePipButtonUI(Boolean(document.pictureInPictureElement));
         if (typeof syncComfortToolsUI === 'function') syncComfortToolsUI();
-        pop.classList.remove('hidden');
+        _mountPlayerPopover('toolsPopover');
         positionToolsPopover();
         if (btn) btn.setAttribute('aria-expanded', 'true');
         if (typeof wakePlayerControls === 'function') wakePlayerControls();
@@ -19868,7 +20744,7 @@ if (typeof window !== 'undefined') {
           window.addEventListener('scroll', positionToolsPopover, { passive: true });
         }
       } else {
-        pop.classList.add('hidden');
+        _unmountPlayerPopover('toolsPopover');
         if (btn) btn.setAttribute('aria-expanded', 'false');
         if (typeof wakePlayerControls === 'function') wakePlayerControls();
       }
@@ -19878,7 +20754,7 @@ if (typeof window !== 'undefined') {
       const pop = document.getElementById('toolsPopover');
       const btn = document.getElementById('toolsMenuBtn');
       const wasOpen = Boolean(pop && !pop.classList.contains('hidden'));
-      if (pop) pop.classList.add('hidden');
+      _unmountPlayerPopover('toolsPopover');
       if (btn) btn.setAttribute('aria-expanded', 'false');
       if (wasOpen && typeof wakePlayerControls === 'function') wakePlayerControls();
     }
@@ -21686,6 +22562,151 @@ if (typeof window !== 'undefined') {
           el.classList.toggle('ash-bar-item-hidden', !visible);
         }
       });
+      syncPlayerControlBarLayout();
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(syncPlayerControlBarLayout);
+      }
+    }
+
+    const _PLAYER_BAR_OVERFLOW_CANDIDATES = [
+      { id: 'rotateScreenBtn', key: 'showRotateBtn', labelKey: 'player.bar_rotate', icon: 'refresh', action: () => cyclePlayerOrientation() },
+      { id: 'theaterBtn', key: 'showTheaterBtn', labelKey: 'settings.kb_theater', icon: 'tv', desktopOnly: true, action: () => toggleTheaterMode() },
+      { id: 'screenLockBtn', key: 'showScreenLockBtn', labelKey: 'settings.kb_screen_lock', icon: 'lock', action: (ev) => togglePlayerScreenLock(true, ev) },
+      { id: 'skipOpeningBtn', key: 'showSkipOpening', labelKey: 'player.bar_skip_op', icon: 'skipNext', action: () => skipOpening() },
+      { id: 'speedSelectWrap', key: 'showSpeedSelect', labelKey: 'player.bar_speed', icon: 'zap', action: () => { togglePlayerSettingsPopover(); openPlayerSettingsLayer('playback'); } },
+      { id: 'subtitleMenuWrap', key: 'showSubtitleBtn', labelKey: 'player.sub_btn', icon: 'subtitles', action: (ev) => toggleSubtitlePopover(ev) },
+      { id: 'captureMenuWrap', key: 'showCaptureBtn', labelKey: 'watch.capture_btn', icon: 'camera', action: (ev) => toggleCapturePopover(ev) },
+      { id: 'toolsMenuWrap', key: 'showToolsBtn', labelKey: 'watch.tools_btn', icon: 'sliders', action: (ev) => toggleToolsPopover(ev) },
+      { id: 'prevEpBtn', key: 'showPrevNext', labelKey: 'settings.kb_prev_ep', icon: 'skipBack', action: () => playAdjacentEpisode(-1) },
+      { id: 'nextEpBtn', key: 'showPrevNext', labelKey: 'settings.kb_next_ep', icon: 'skipNext', action: () => playAdjacentEpisode(1) },
+      { id: 'muteBtn', key: null, labelKey: 'settings.kb_mute', icon: 'volume', mobileOnlyOverflow: true, action: () => toggleMute() }
+    ];
+    let _overflowedPlayerBarItems = [];
+
+    function renderPlayerBarOverflowMenu() {
+      const listEl = document.getElementById('playerBarOverflowList');
+      if (!listEl) return;
+      listEl.innerHTML = '';
+      if (!_overflowedPlayerBarItems.length) return;
+      _overflowedPlayerBarItems.forEach(item => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full min-h-[34px] px-2.5 py-1.5 rounded-lg hover:bg-white/[0.08] text-xs font-medium text-zinc-200 hover:text-white flex items-center gap-2 transition text-left';
+        const labelText = (typeof t === 'function') ? t(item.labelKey) : item.labelKey;
+        const icoHtml = (typeof renderIcon === 'function') ? renderIcon(item.icon || 'sliders', 'w-3.5 h-3.5 text-zinc-400 shrink-0') : '';
+        btn.innerHTML = `${icoHtml}<span class="truncate">${escapeHtmlStr(labelText)}</span>`;
+        btn.onclick = (ev) => {
+          if (ev) ev.stopPropagation();
+          closePlayerBarOverflowPopover();
+          if (typeof item.action === 'function') item.action(ev);
+        };
+        listEl.appendChild(btn);
+      });
+    }
+
+    function syncPlayerControlBarLayout() {
+      const controls = document.getElementById('playerControls');
+      const row = document.getElementById('playerControlsRow');
+      const leftGroup = document.getElementById('playerControlsLeftGroup');
+      const rightGroup = document.getElementById('playerControlsRightGroup');
+      const overflowWrap = document.getElementById('playerBarOverflowWrap');
+      if (!controls || !row || !overflowWrap) return;
+
+      _PLAYER_BAR_OVERFLOW_CANDIDATES.forEach(item => {
+        const el = document.getElementById(item.id);
+        if (el && el.classList) el.classList.remove('ash-bar-overflowed');
+      });
+      controls.classList.remove('ash-bar-compact');
+      _overflowedPlayerBarItems = [];
+
+      const p = _ensurePlayerSettingsSchema();
+      const cb = (p && p.controlBar) || DEFAULT_PLAYER_CONTROL_BAR;
+      const vw = (typeof window !== 'undefined' && Number.isFinite(Number(window.innerWidth))) ? Number(window.innerWidth) : 1280;
+      const isMobile = vw < 640;
+
+      if (isMobile) {
+        _PLAYER_BAR_OVERFLOW_CANDIDATES.forEach(item => {
+          if (item.desktopOnly) return;
+          if (!item.key || cb[item.key] || item.id === 'captureMenuWrap' || item.id === 'toolsMenuWrap' || item.id === 'screenLockBtn' || item.id === 'subtitleMenuWrap') {
+            _overflowedPlayerBarItems.push(item);
+          }
+        });
+        overflowWrap.classList.toggle('ash-bar-item-hidden', _overflowedPlayerBarItems.length === 0);
+        if (row.clientWidth > 0 && row.scrollWidth > row.clientWidth + 2) {
+          controls.classList.add('ash-bar-compact');
+        }
+        renderPlayerBarOverflowMenu();
+        return;
+      }
+
+      overflowWrap.classList.add('ash-bar-item-hidden');
+      if (row.clientWidth <= 0) {
+        renderPlayerBarOverflowMenu();
+        return;
+      }
+
+      const rowOverflows = () => {
+        if (row.scrollWidth > row.clientWidth + 2) return true;
+        if (leftGroup && rightGroup && typeof leftGroup.getBoundingClientRect === 'function' && typeof rightGroup.getBoundingClientRect === 'function') {
+          const lr = leftGroup.getBoundingClientRect();
+          const rr = rightGroup.getBoundingClientRect();
+          if (lr.width > 0 && rr.width > 0 && lr.right > rr.left - 2) return true;
+        }
+        return false;
+      };
+
+      if (rowOverflows()) {
+        controls.classList.add('ash-bar-compact');
+      }
+
+      if (rowOverflows()) {
+        overflowWrap.classList.remove('ash-bar-item-hidden');
+        for (let i = 0; i < _PLAYER_BAR_OVERFLOW_CANDIDATES.length; i++) {
+          const item = _PLAYER_BAR_OVERFLOW_CANDIDATES[i];
+          if (item.mobileOnlyOverflow) continue;
+          const el = document.getElementById(item.id);
+          if (!el || el.classList.contains('ash-bar-item-hidden')) continue;
+          if (typeof getComputedStyle === 'function' && getComputedStyle(el).display === 'none') continue;
+          el.classList.add('ash-bar-overflowed');
+          _overflowedPlayerBarItems.push(item);
+          if (!rowOverflows()) break;
+        }
+        if (_overflowedPlayerBarItems.length === 0) {
+          overflowWrap.classList.add('ash-bar-item-hidden');
+        }
+      }
+      renderPlayerBarOverflowMenu();
+    }
+
+    function togglePlayerBarOverflowPopover(e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      if (typeof closeSubtitlePopover === 'function') closeSubtitlePopover();
+      if (typeof closeCapturePopover === 'function') closeCapturePopover();
+      if (typeof closeToolsPopover === 'function') closeToolsPopover();
+      if (typeof closePlayerSettingsPopover === 'function') closePlayerSettingsPopover();
+      const pop = document.getElementById('playerBarOverflowPopover');
+      const btn = document.getElementById('playerBarOverflowBtn');
+      if (!pop) return;
+      const wasHidden = pop.classList.contains('hidden');
+      if (wasHidden) {
+        renderPlayerBarOverflowMenu();
+        _mountPlayerPopover('playerBarOverflowPopover');
+        if (btn) btn.setAttribute('aria-expanded', 'true');
+        if (typeof wakePlayerControls === 'function') wakePlayerControls();
+      } else {
+        _unmountPlayerPopover('playerBarOverflowPopover');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+        if (typeof wakePlayerControls === 'function') wakePlayerControls();
+      }
+    }
+
+    function closePlayerBarOverflowPopover() {
+      const pop = document.getElementById('playerBarOverflowPopover');
+      const btn = document.getElementById('playerBarOverflowBtn');
+      const wasOpen = Boolean(pop && !pop.classList.contains('hidden'));
+      _unmountPlayerPopover('playerBarOverflowPopover');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+      if (wasOpen && typeof wakePlayerControls === 'function') wakePlayerControls();
     }
 
     function openPlayerSettingsLayer(layerName = 'root') {
@@ -21705,17 +22726,18 @@ if (typeof window !== 'undefined') {
       if (typeof closeSubtitlePopover === 'function') closeSubtitlePopover();
       if (typeof closeCapturePopover === 'function') closeCapturePopover();
       if (typeof closeToolsPopover === 'function') closeToolsPopover();
+      if (typeof closePlayerBarOverflowPopover === 'function') closePlayerBarOverflowPopover();
       const pop = document.getElementById('playerSettingsPopover');
       const btn = document.getElementById('playerSettingsBtn');
       if (!pop) return;
       const wasHidden = pop.classList.contains('hidden');
       if (wasHidden) {
         openPlayerSettingsLayer('root');
-        pop.classList.remove('hidden');
+        _mountPlayerPopover('playerSettingsPopover');
         if (btn) btn.setAttribute('aria-expanded', 'true');
         if (typeof wakePlayerControls === 'function') wakePlayerControls();
       } else {
-        pop.classList.add('hidden');
+        _unmountPlayerPopover('playerSettingsPopover');
         if (btn) btn.setAttribute('aria-expanded', 'false');
         if (typeof wakePlayerControls === 'function') wakePlayerControls();
       }
@@ -21725,7 +22747,7 @@ if (typeof window !== 'undefined') {
       const pop = document.getElementById('playerSettingsPopover');
       const btn = document.getElementById('playerSettingsBtn');
       const wasOpen = Boolean(pop && !pop.classList.contains('hidden'));
-      if (pop) pop.classList.add('hidden');
+      _unmountPlayerPopover('playerSettingsPopover');
       if (btn) btn.setAttribute('aria-expanded', 'false');
       if (wasOpen && typeof wakePlayerControls === 'function') wakePlayerControls();
     }
@@ -21889,8 +22911,10 @@ if (typeof window !== 'undefined') {
         if (key in p.controlBar) chk.checked = Boolean(p.controlBar[key]);
       });
 
-      const opScEl = document.getElementById('shortcutOpSkipText');
-      if (opScEl) opScEl.textContent = t('settings.kb_skip_opening_sec', { sec: p.opSkipSeconds });
+      const kbGrid = document.getElementById('keybindingsGrid');
+      if (kbGrid && kbGrid.childElementCount > 0 && typeof renderKeybindingsSettingsUI === 'function') {
+        renderKeybindingsSettingsUI();
+      }
       if (typeof renderGlobalSettingsModalUI === 'function') renderGlobalSettingsModalUI();
     }
 
@@ -25558,7 +26582,7 @@ if (typeof window !== 'undefined') {
           }
           if (synEl) synEl.textContent = getLocalizedSynopsis(data.anime) || t('series.no_synopsis');
           if (genreBox && Array.isArray(data.anime.genres)) {
-            genreBox.innerHTML = data.anime.genres.map(g => `<span class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 text-[10px]">${escapeHtmlStr(g)}</span>`).join('');
+            genreBox.innerHTML = data.anime.genres.map(g => `<span class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 text-[10px]">${escapeHtmlStr(typeof translateGenreLabel === 'function' ? translateGenreLabel(g) : g)}</span>`).join('');
           }
           renderEpisodePlaylist();
         }
@@ -25657,8 +26681,8 @@ if (typeof window !== 'undefined') {
       document.querySelectorAll('#anilistModalTabs .al-tab-btn').forEach(btn => {
         const isAct = btn.getAttribute('data-al-tab') === valid;
         btn.className = isAct
-          ? 'al-tab-btn min-h-[34px] px-2.5 py-1.5 rounded-lg font-semibold bg-accent text-zinc-950 inline-flex items-center justify-center gap-1.5 transition'
-          : 'al-tab-btn min-h-[34px] px-2.5 py-1.5 rounded-lg font-medium text-zinc-400 hover:text-white hover:bg-zinc-800/60 inline-flex items-center justify-center gap-1.5 transition';
+          ? 'al-tab-btn min-h-[34px] px-1.5 sm:px-2.5 py-1.5 rounded-lg font-semibold bg-accent text-zinc-950 inline-flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 leading-tight text-center transition'
+          : 'al-tab-btn min-h-[34px] px-1.5 sm:px-2.5 py-1.5 rounded-lg font-medium text-zinc-400 hover:text-white hover:bg-zinc-800/60 inline-flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 leading-tight text-center transition';
       });
       document.querySelectorAll('#anilistModal .al-tab-pane').forEach(pane => pane.classList.add('hidden'));
       const activePane = document.getElementById('anilistTabPane_' + valid);
@@ -26020,8 +27044,15 @@ if (typeof window !== 'undefined') {
         const avUrl = sanitizeHttpOrLocalUrl(prof.avatar || '', '');
         if (avUrl) {
           const initialChar = String(prof.name || 'A').slice(0, 1).toUpperCase();
-          avatarWrap.innerHTML = `<img src="${escapeHtmlStr(avUrl)}" alt="${escapeHtmlStr(prof.name || '')}" data-fallback-initial="${escapeHtmlStr(initialChar)}" class="w-full h-full object-cover" onerror="this.onerror=null;this.parentElement.textContent=this.dataset.fallbackInitial||'A'">`;
+          avatarWrap.classList.add('ash-img-shimmer');
+          avatarWrap.innerHTML = `<img src="${escapeHtmlStr(avUrl)}" alt="${escapeHtmlStr(prof.name || '')}" data-fallback-initial="${escapeHtmlStr(initialChar)}" class="w-full h-full object-cover opacity-0 transition-opacity duration-200" onload="this.classList.remove('opacity-0');if(this.parentElement)this.parentElement.classList.remove('ash-img-shimmer');" onerror="this.onerror=null;if(this.parentElement){this.parentElement.classList.remove('ash-img-shimmer');this.parentElement.textContent=this.dataset.fallbackInitial||'A';}">`;
+          const avImg = avatarWrap.querySelector('img');
+          if (avImg && avImg.complete && avImg.naturalWidth > 0) {
+            avImg.classList.remove('opacity-0');
+            avatarWrap.classList.remove('ash-img-shimmer');
+          }
         } else {
+          avatarWrap.classList.remove('ash-img-shimmer');
           avatarWrap.textContent = String(prof.name || 'A').slice(0, 1).toUpperCase();
         }
       }
@@ -26113,8 +27144,8 @@ if (typeof window !== 'undefined') {
           : `<button type="button" data-al-query="${escapeHtmlStr(searchQuery)}" onclick="openAniListSearch(this.dataset.alQuery)" class="px-2.5 py-1 rounded-lg ash-btn-secondary text-[10px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0">${renderIcon('external', 'w-3 h-3')} ${escapeHtmlStr(t('anilist.search_anilist_btn'))}</button>`;
         return `
           <div class="rounded-xl bg-zinc-900/80 border border-zinc-800 p-2.5 flex items-center gap-2.5">
-            <div class="w-11 h-16 rounded-lg bg-zinc-950 border border-zinc-800 overflow-hidden shrink-0">
-              ${cov ? `<img src="${escapeHtmlStr(cov)}" alt="${escapeHtmlStr(it.title)}" loading="lazy" class="w-full h-full object-cover" onerror="this.onerror=null;this.style.visibility='hidden'">` : ''}
+            <div class="w-11 h-16 rounded-lg bg-zinc-950 border border-zinc-800 overflow-hidden shrink-0 ${cov ? 'ash-img-shimmer' : ''}">
+              ${cov ? `<img src="${escapeHtmlStr(cov)}" alt="${escapeHtmlStr(it.title)}" loading="lazy" class="w-full h-full object-cover opacity-0 transition-opacity duration-200" onload="this.classList.remove('opacity-0');if(this.parentElement)this.parentElement.classList.remove('ash-img-shimmer');" onerror="this.onerror=null;if(this.parentElement)this.parentElement.classList.remove('ash-img-shimmer');this.style.visibility='hidden'">` : ''}
             </div>
             <div class="min-w-0 flex-1 space-y-1">
               <div class="flex items-center gap-1.5 min-w-0">
@@ -26368,8 +27399,8 @@ if (typeof window !== 'undefined') {
         <div class="rounded-xl ${isBehindCard ? 'bg-amber-950/15 border-amber-900/50' : 'bg-zinc-900/80 border-zinc-800'} border p-2.5 flex items-center justify-between gap-3">
           <div class="flex items-center gap-2.5 min-w-0 flex-1">
             ${checkboxHtml}
-            <div class="w-9 h-12 rounded-md bg-zinc-950 border border-zinc-800 overflow-hidden shrink-0">
-              ${cov ? `<img src="${escapeHtmlStr(cov)}" alt="" loading="lazy" class="w-full h-full object-cover" onerror="this.onerror=null;this.style.visibility='hidden'">` : ''}
+            <div class="w-9 h-12 rounded-md bg-zinc-950 border border-zinc-800 overflow-hidden shrink-0 ${cov ? 'ash-img-shimmer' : ''}">
+              ${cov ? `<img src="${escapeHtmlStr(cov)}" alt="" loading="lazy" class="w-full h-full object-cover opacity-0 transition-opacity duration-200" onload="this.classList.remove('opacity-0');if(this.parentElement)this.parentElement.classList.remove('ash-img-shimmer');" onerror="this.onerror=null;if(this.parentElement)this.parentElement.classList.remove('ash-img-shimmer');this.style.visibility='hidden'">` : ''}
             </div>
             <div class="min-w-0 flex-1 space-y-1">
               <div class="flex flex-wrap items-center gap-1.5">
@@ -28066,7 +29097,9 @@ if (typeof window !== 'undefined') {
           return;
         }
 
-        const updatedSubs = Array.isArray(data.subtitles) ? data.subtitles : [...subs, data.subtitle];
+        const updatedSubs = Array.isArray(data.subtitles)
+          ? data.subtitles
+          : (data && data.subtitle ? [...subs, data.subtitle] : subs);
         currentEpisode.subtitles = updatedSubs;
 
         // Re-attach tracks cleanly and switch active track immediately to translated Turkish
@@ -28877,9 +29910,9 @@ if (typeof window !== 'undefined') {
     const KEYBINDING_DEFS = Object.freeze([
       { id: 'playPause', labelKey: 'settings.kb_play_pause', defaultCombo: 'Space', scope: 'player' },
       { id: 'playPauseAlt', labelKey: 'settings.kb_play_pause_alt', defaultCombo: 'KeyK', scope: 'player' },
-      { id: 'rewind', labelKey: 'settings.kb_rewind', defaultCombo: 'ArrowLeft', scope: 'player', dynamicId: 'shortcutRewindText' },
-      { id: 'forward', labelKey: 'settings.kb_forward', defaultCombo: 'ArrowRight', scope: 'player', dynamicId: 'shortcutForwardText' },
-      { id: 'skipOpening', labelKey: 'settings.kb_skip_opening', defaultCombo: 'KeyS', scope: 'player', dynamicId: 'shortcutOpSkipText' },
+      { id: 'rewind', labelKey: 'settings.kb_rewind', defaultCombo: 'ArrowLeft', scope: 'player' },
+      { id: 'forward', labelKey: 'settings.kb_forward', defaultCombo: 'ArrowRight', scope: 'player' },
+      { id: 'skipOpening', labelKey: 'settings.kb_skip_opening', defaultCombo: 'KeyS', scope: 'player' },
       { id: 'undoSeek', labelKey: 'settings.kb_undo_seek', defaultCombo: 'KeyZ', scope: 'player', accentClass: 'text-rose-300 font-medium', iconSvg: '<svg class="ash-ico w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 7 4 12 9 17"></polyline><path d="M20 17v-2a5 5 0 0 0-5-5H4"></path></svg>' },
       { id: 'screenLock', labelKey: 'settings.kb_screen_lock', defaultCombo: 'KeyL', scope: 'player', accentClass: 'text-amber-300 font-medium', iconSvg: '<svg class="ash-ico w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>' },
       { id: 'nextEpisode', labelKey: 'settings.kb_next_ep', defaultCombo: 'KeyN', scope: 'player' },
@@ -29200,7 +30233,6 @@ if (typeof window !== 'undefined') {
         }
         const lbl = document.createElement('span');
         lbl.className = 'truncate';
-        if (def.dynamicId) lbl.id = def.dynamicId;
         lbl.textContent = _getDynamicActionLabel(def);
         left.appendChild(lbl);
 
@@ -29598,11 +30630,10 @@ if (typeof window !== 'undefined') {
       const forwardLabel = document.getElementById('forwardSkipLabel');
       if (rewindLabel) rewindLabel.textContent = '-' + step + 's';
       if (forwardLabel) forwardLabel.textContent = '+' + step + 's';
-
-      const shortcutRewind = document.getElementById('shortcutRewindText');
-      const shortcutForward = document.getElementById('shortcutForwardText');
-      if (shortcutRewind) shortcutRewind.textContent = t('settings.kb_rewind_step', { step });
-      if (shortcutForward) shortcutForward.textContent = t('settings.kb_forward_step', { step });
+      const kbGrid = document.getElementById('keybindingsGrid');
+      if (kbGrid && kbGrid.childElementCount > 0 && typeof renderKeybindingsSettingsUI === 'function') {
+        renderKeybindingsSettingsUI();
+      }
 
       // Highlight skip step button
       const opts = document.getElementById('skipStepOptions');
@@ -29902,31 +30933,10 @@ if (typeof window !== 'undefined') {
     }
 
     function isSettingsDrillDownMode() {
-      const ui = _ensureUiSettingsSchema();
-      if (ui && ui.settingsLayoutMode === 'layered') return true;
       const w = (typeof window !== 'undefined' && Number.isFinite(Number(window.innerWidth)))
         ? Number(window.innerWidth)
         : 0;
-      if (w > 0 && w < 768) return true;
-      return false;
-    }
-
-    function setGlobalSettingsLayoutMode(mode) {
-      const ui = _ensureUiSettingsSchema();
-      if (!ui) return;
-      ui.settingsLayoutMode = (mode === 'layered') ? 'layered' : 'hybrid';
-      currentSettingsDrillStage = (ui.settingsLayoutMode === 'layered') ? 'root' : 'detail';
-      if (typeof saveUserSettings === 'function') saveUserSettings();
-      syncSettingsModalLayoutUI();
-    }
-
-    function toggleGlobalSettingsLayoutMode() {
-      const ui = _ensureUiSettingsSchema();
-      const next = (ui && ui.settingsLayoutMode === 'layered') ? 'hybrid' : 'layered';
-      setGlobalSettingsLayoutMode(next);
-      if (typeof showFloatingToast === 'function') {
-        showFloatingToast(t(next === 'layered' ? 'settings.layout_layered_toast' : 'settings.layout_hybrid_toast'));
-      }
+      return w > 0 && w < 768;
     }
 
     function openSettingsDrillCategory(tabName) {
@@ -30030,13 +31040,7 @@ if (typeof window !== 'undefined') {
     }
 
     function syncSettingsModalLayoutUI() {
-      const ui = _ensureUiSettingsSchema();
-      const modeIconEl = document.getElementById('settingsLayoutModeIcon');
-      const modeLabelEl = document.getElementById('settingsLayoutModeLabel');
-      const isLayeredPref = ui && ui.settingsLayoutMode === 'layered';
-      if (modeIconEl) setElementIcon(modeIconEl, 'layers', 'w-3.5 h-3.5');
-      if (modeLabelEl) modeLabelEl.textContent = t(isLayeredPref ? 'settings.layout_layered_lbl' : 'settings.layout_hybrid_lbl');
-
+      _ensureUiSettingsSchema();
       updateGlobalSettingsCategorySummaries();
 
       const drillMode = isSettingsDrillDownMode();
@@ -31034,22 +32038,18 @@ if (typeof window !== 'undefined') {
         }
       } catch (e) {}
       try {
-        if (typeof clearAllOfflineVaultData === 'function') {
-          await clearAllOfflineVaultData();
-        } else {
-          if (typeof indexedDB !== 'undefined' && typeof indexedDB.deleteDatabase === 'function') {
-            ['ash_offline_vault_idb', 'AlcheireOfflineVault'].forEach(dbName => {
-              try { indexedDB.deleteDatabase(dbName); } catch (_) {}
-            });
-          }
-          if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.getDirectory === 'function') {
-            try {
-              const root = await navigator.storage.getDirectory();
-              if (root && typeof root.removeEntry === 'function') {
-                await root.removeEntry('ash_offline_vault', { recursive: true }).catch(() => {});
-              }
-            } catch (_) {}
-          }
+        if (typeof indexedDB !== 'undefined' && typeof indexedDB.deleteDatabase === 'function') {
+          ['ash_offline_vault_idb', 'AlcheireOfflineVault'].forEach(dbName => {
+            try { indexedDB.deleteDatabase(dbName); } catch (_) {}
+          });
+        }
+        if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.getDirectory === 'function') {
+          try {
+            const root = await navigator.storage.getDirectory();
+            if (root && typeof root.removeEntry === 'function') {
+              await root.removeEntry('ash_offline_vault', { recursive: true }).catch(() => {});
+            }
+          } catch (_) {}
         }
       } catch (e) {}
       if (typeof offlineVaultIndex !== 'undefined') offlineVaultIndex = {};
@@ -31287,6 +32287,57 @@ if (typeof window !== 'undefined') {
           if (btn) btn.disabled = false;
           _renderSetupAiChatMessages();
         }
+      }
+    }
+
+    function toggleMobileHeaderOverflowMenu(e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      const menu = document.getElementById('mobileHeaderOverflowMenu');
+      const btn = document.getElementById('mobileHeaderMoreBtn');
+      if (!menu) return;
+      const willOpen = menu.classList.contains('hidden');
+      menu.classList.toggle('hidden', !willOpen);
+      if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    }
+
+    function closeMobileHeaderOverflowMenu() {
+      const menu = document.getElementById('mobileHeaderOverflowMenu');
+      const btn = document.getElementById('mobileHeaderMoreBtn');
+      if (menu) menu.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+
+    function syncActivePortLabels() {
+      if (typeof window === 'undefined' || !window.location) return;
+      const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+      const activePort = isHttp && window.location.port ? window.location.port : '5000';
+      const activeOrigin = isHttp && window.location.origin ? window.location.origin : `http://localhost:${activePort}`;
+      const localUrlEl = document.getElementById('setupActiveLocalUrl');
+      if (localUrlEl) localUrlEl.textContent = activeOrigin;
+      const fwNoteEl = document.getElementById('mobileNetworkHint');
+      if (fwNoteEl && typeof t === 'function') {
+        fwNoteEl.textContent = t('qr.firewall_note', { port: activePort });
+      }
+    }
+
+    if (typeof document !== 'undefined' && !window.__ashMobileHeaderMenuBound) {
+      window.__ashMobileHeaderMenuBound = true;
+      document.addEventListener('click', (e) => {
+        const wrap = document.getElementById('mobileHeaderMoreWrap');
+        if (wrap && !wrap.contains(e.target)) {
+          closeMobileHeaderOverflowMenu();
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeMobileHeaderOverflowMenu();
+          if (typeof closeAllPlayerPopovers === 'function') closeAllPlayerPopovers();
+        }
+      });
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', syncActivePortLabels);
+      } else {
+        syncActivePortLabels();
       }
     }
   </script>
@@ -31938,8 +32989,14 @@ if (typeof window !== 'undefined') {
       const section = document.getElementById('crimsonAlchemyThemeSection');
       if (!section || !section.classList) return;
       const unlocked = isCrimsonAlchemyUnlocked();
-      section.classList.toggle('hidden', !unlocked);
-      section.classList.toggle('ash-bar-item-hidden', !unlocked);
+      section.classList.remove('hidden', 'ash-bar-item-hidden');
+      section.classList.toggle('border-red-900/50', unlocked);
+      section.classList.toggle('border-zinc-800', !unlocked);
+
+      const lockedHint = document.getElementById('crimsonAlchemyLockedHint');
+      const unlockedContent = document.getElementById('crimsonAlchemyUnlockedContent');
+      if (lockedHint && lockedHint.classList) lockedHint.classList.toggle('hidden', unlocked);
+      if (unlockedContent && unlockedContent.classList) unlockedContent.classList.toggle('hidden', !unlocked);
       if (!unlocked || typeof document.querySelectorAll !== 'function') return;
 
       const activeKey = isCrimsonAlchemyActive() ? 'crimson-alchemy' : 'normal';
@@ -32680,13 +33737,39 @@ if (typeof window !== 'undefined') {
         renderCatalog();
         updateContinueWatchingHero();
       }
-      fetchLiveLibrary();
-      syncUserStateFromServer();
-      if (canSyncFromServer && typeof loadAiConfigFromServer === 'function') loadAiConfigFromServer();
-      if (canSyncFromServer && typeof syncAniListTokenFromServer === 'function') syncAniListTokenFromServer();
-      if (!(typeof isStandaloneFileMode === 'function' && isStandaloneFileMode())) {
-        fetchAnimeNews(false);
-        fetchScreenshotsCatalog(false);
+      const _startServerBootSync = () => {
+        fetchLiveLibrary();
+        syncUserStateFromServer();
+        if (canSyncFromServer && typeof loadAiConfigFromServer === 'function') loadAiConfigFromServer();
+        if (canSyncFromServer && typeof syncAniListTokenFromServer === 'function') syncAniListTokenFromServer();
+        if (!(typeof isStandaloneFileMode === 'function' && isStandaloneFileMode())) {
+          fetchAnimeNews(false);
+          fetchScreenshotsCatalog(false);
+        }
+      };
+
+      if (canSyncFromServer && typeof checkLanAuthStatus === 'function') {
+        if (isLocalHostClient()) {
+          if (typeof syncLanPinSettingsUI === 'function') syncLanPinSettingsUI();
+          _startServerBootSync();
+        } else {
+          window.onLanPinUnlocked = () => {
+            if (typeof syncLanPinSettingsUI === 'function') syncLanPinSettingsUI();
+            _startServerBootSync();
+          };
+          checkLanAuthStatus().then((st) => {
+            if (st && st.pinEnabled && !st.authenticated) {
+              if (typeof showLanPinGate === 'function') showLanPinGate();
+            } else {
+              if (typeof syncLanPinSettingsUI === 'function') syncLanPinSettingsUI();
+              _startServerBootSync();
+            }
+          }).catch(() => {
+            _startServerBootSync();
+          });
+        }
+      } else {
+        _startServerBootSync();
       }
       if (!_appBackgroundSyncIntervalId) {
         _appBackgroundSyncIntervalId = setInterval(() => {
@@ -32704,6 +33787,7 @@ if (typeof window !== 'undefined') {
 
       (function _initServerLifecycleHeartbeat() {
         if (typeof isStandaloneFileMode === 'function' && isStandaloneFileMode()) return;
+        if (!isLocalHostClient()) return;
         const tabClientId = 'tab-' + Math.random().toString(36).slice(2) + '-' + Date.now().toString(36);
         const sendHeartbeat = (evName, useBeacon = false) => {
           const payloadStr = JSON.stringify({ clientId: tabClientId, event: evName });
@@ -32766,5 +33850,21 @@ if (typeof window !== 'undefined') {
       }
     });
   </script>
+  <!-- Full-Screen Wi-Fi / LAN PIN Gate Modal -->
+  <div id="lanPinGateModal" role="dialog" aria-modal="true" aria-labelledby="lanPinGateTitle" class="hidden fixed inset-0 z-[9999] bg-[#09090b] flex items-center justify-center p-4">
+    <form onsubmit="if(typeof submitLanPinUnlock==='function') submitLanPinUnlock(event); return false;" class="w-full max-w-sm rounded-2xl bg-zinc-950 border border-zinc-800 shadow-2xl p-6 space-y-4">
+      <div class="text-center space-y-1.5">
+        <div class="text-lg font-extrabold tracking-tight text-white">ALCHEIRE</div>
+        <h2 id="lanPinGateTitle" class="text-sm font-bold text-zinc-100" data-i18n="lanPin.gate_title">Wi-Fi Şifresi Gerekli</h2>
+        <p class="text-xs text-zinc-400 leading-relaxed" data-i18n="lanPin.gate_desc">Bu kütüphaneye telefondan erişmek için bilgisayarda belirlenen şifreyi (PIN) girin.</p>
+      </div>
+      <div class="space-y-2">
+        <input id="lanPinUnlockInput" type="password" autocomplete="current-password" maxlength="32" autocorrect="off" autocapitalize="off" spellcheck="false" data-i18n-placeholder="lanPin.gate_placeholder" placeholder="Şifre (PIN)"
+          class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-accent">
+        <p id="lanPinUnlockError" class="text-xs text-rose-400 min-h-[16px] text-center" role="alert"></p>
+      </div>
+      <button id="lanPinUnlockSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl ash-btn-primary text-sm font-semibold transition" data-i18n="lanPin.gate_submit">Giriş Yap</button>
+    </form>
+  </div>
 </body>
 </html>

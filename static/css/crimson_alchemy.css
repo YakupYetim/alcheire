@@ -383,9 +383,27 @@
       box-shadow: none !important;
       color: #fcd34d !important;
     }
-    html[data-site-theme="crimson-alchemy"] #watchPersonalRatingSelect option {
+    html[data-site-theme="crimson-alchemy"] select option,
+    html[data-site-theme="crimson-alchemy"] select optgroup {
       background-color: #130d11 !important;
       color: #f4eff1 !important;
+    }
+    html[data-site-theme="crimson-alchemy"] .ash-toolbar-btn {
+      background: #1a1116 !important;
+      border: 1px solid #3b1820 !important;
+      color: #f4eff1 !important;
+    }
+    html[data-site-theme="crimson-alchemy"] .ash-toolbar-btn:hover {
+      background: #28141c !important;
+      border-color: #dc2626 !important;
+      color: #fda4af !important;
+    }
+    html[data-site-theme="crimson-alchemy"] .ash-img-shimmer {
+      background-color: #1a1015 !important;
+      background-image: linear-gradient(110deg, rgba(220, 38, 38, 0.03) 8%, rgba(239, 68, 68, 0.14) 18%, rgba(220, 38, 38, 0.03) 33%) !important;
+    }
+    html[data-site-theme="crimson-alchemy"] .ash-tabs-edge-fade {
+      background: linear-gradient(to left, #09070a 28%, transparent) !important;
     }
     html[data-site-theme="crimson-alchemy"] input:not([type="range"]):not([type="checkbox"]):focus,
     html[data-site-theme="crimson-alchemy"] select:not(#watchPersonalRatingSelect):focus,
@@ -426,10 +444,14 @@
     html[data-site-theme="crimson-alchemy"] .rounded-full {
       border-radius: 2px !important;
     }
-    /* Preserve circular shape ONLY for tiny status indicators, timeline dots, and loading/charge halos */
+    /* Preserve circular shape for center play button, spinners, round icon/avatar badges, and dots */
+    html[data-site-theme="crimson-alchemy"] #centerPlayIcon,
     html[data-site-theme="crimson-alchemy"] #serverStatusDot,
     html[data-site-theme="crimson-alchemy"] .scrub-marker-dot,
     html[data-site-theme="crimson-alchemy"] .alcheire-keep-round,
+    html[data-site-theme="crimson-alchemy"] .ash-card-quickplay,
+    html[data-site-theme="crimson-alchemy"] .animate-spin,
+    html[data-site-theme="crimson-alchemy"] [class*="animate-spin"],
     html[data-site-theme="crimson-alchemy"] span.w-1\.5.h-1\.5.rounded-full,
     html[data-site-theme="crimson-alchemy"] span.w-2.h-2.rounded-full,
     html[data-site-theme="crimson-alchemy"] div.w-2.h-2.rounded-full,
@@ -464,51 +486,27 @@
       border: 1px solid #3b1820 !important;
       position: relative;
     }
+    /* Clean Hover-Only Crimson Edge Glow (Zero idle poster obstruction, zero SVG shadow-tree artifacts) */
+    html[data-site-theme="crimson-alchemy"] .ash-card-poster::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+      border-radius: inherit;
+      opacity: 0;
+      box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.78), inset 0 0 18px rgba(220, 38, 38, 0.28);
+      transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
     html[data-site-theme="crimson-alchemy"] .ash-card:hover .ash-card-poster,
     html[data-site-theme="crimson-alchemy"] .anime-card:hover .ash-card-poster {
       border-color: #dc2626 !important;
-      box-shadow: 0 12px 28px rgba(220, 38, 38, 0.22), 0 6px 14px rgba(0, 0, 0, 0.8);
+      box-shadow: 0 12px 28px rgba(220, 38, 38, 0.26), 0 6px 14px rgba(0, 0, 0, 0.8);
     }
-    /* Smooth Enter/Exit Card Hover Electric Arcs (crimson outer + #FFF1F2 core) */
-    .alcheire-card-arcs {
-      display: none;
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 4;
-    }
-    html[data-site-theme="crimson-alchemy"] .alcheire-card-arcs {
-      display: block;
-    }
-    .alcheire-card-arcs path {
-      fill: none;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      stroke-dasharray: 104;
-      stroke-dashoffset: 104;
-      opacity: 0;
-      transition: stroke-dashoffset 260ms cubic-bezier(0.4, 0, 0.2, 1), opacity 260ms ease-out;
-    }
-    .alcheire-card-arcs .arc-branch {
-      transition-delay: 0ms;
-    }
-    .ash-card:hover .alcheire-card-arcs path,
-    .anime-card:hover .alcheire-card-arcs path {
-      stroke-dashoffset: 0;
+    html[data-site-theme="crimson-alchemy"] .ash-card:hover .ash-card-poster::after,
+    html[data-site-theme="crimson-alchemy"] .anime-card:hover .ash-card-poster::after {
       opacity: 1;
-      transition: stroke-dashoffset 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out;
     }
-    .ash-card:hover .alcheire-card-arcs .arc-branch,
-    .anime-card:hover .alcheire-card-arcs .arc-branch {
-      transition-delay: 50ms;
-    }
-    .alcheire-card-arcs .arc-halo { stroke: rgba(220, 38, 38, 0.55); stroke-width: 3.4; }
-    .alcheire-card-arcs .arc-mid { stroke: #ef4444; stroke-width: 1.5; }
-    .alcheire-card-arcs .arc-core { stroke: #fff1f2; stroke-width: 0.7; }
-    .alcheire-card-arcs .arc-branch-mid { stroke: rgba(239, 68, 68, 0.85); stroke-width: 0.95; }
-    .alcheire-card-arcs .arc-branch-core { stroke: rgba(255, 241, 242, 0.9); stroke-width: 0.45; }
 
     html[data-site-theme="crimson-alchemy"] .ash-cinema-tabs {
       border-bottom-color: rgba(220, 38, 38, 0.26) !important;
@@ -544,7 +542,8 @@
     html[data-site-theme="crimson-alchemy"] #playerSettingsPopover,
     html[data-site-theme="crimson-alchemy"] #toolsPopover,
     html[data-site-theme="crimson-alchemy"] #subtitlePopover,
-    html[data-site-theme="crimson-alchemy"] #capturePopover {
+    html[data-site-theme="crimson-alchemy"] #capturePopover,
+    html[data-site-theme="crimson-alchemy"] #playerBarOverflowPopover {
       background-color: #130d11 !important;
       border-color: #3b1820 !important;
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(220, 38, 38, 0.14);
@@ -649,7 +648,7 @@
       position: fixed;
       left: 0;
       top: 50%;
-      z-index: 60;
+      z-index: 35;
       transform: translateY(-50%) translateX(0);
       will-change: transform, opacity;
       background-color: rgba(18, 20, 26, 0.92);
@@ -692,18 +691,26 @@
       top: 0;
       left: 0;
       height: 100%;
-      width: 380px;
-      max-width: 92vw;
+      height: 100dvh;
+      width: min(380px, 92vw);
+      max-width: 100vw;
+      box-sizing: border-box;
+      overflow-x: hidden;
       z-index: 75;
       transform: translateX(-100%);
+      visibility: hidden;
+      pointer-events: none;
       will-change: transform;
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.28s;
       background-color: #101218;
       border-right: 1px solid #27272a;
       box-shadow: 12px 0 40px rgba(0, 0, 0, 0.65);
     }
     #alcheireAiDrawer.is-open {
       transform: translateX(0);
+      visibility: visible;
+      pointer-events: auto;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
     }
     html[data-site-theme="crimson-alchemy"] #alcheireAiDrawerHandle {
       background-color: rgba(19, 13, 17, 0.95) !important;
@@ -865,13 +872,15 @@
 
     @media (prefers-reduced-motion: reduce) {
       .alcheire-hero-embers,
-      .alcheire-card-arcs,
       .alcheire-sparks,
       #alcheireArcCanvas,
       #alcheireShockwaveOverlay {
         animation: none !important;
         transition: none !important;
         display: none !important;
+      }
+      html[data-site-theme="crimson-alchemy"] .ash-card-poster::after {
+        transition: none !important;
       }
       .alcheire-logo-stage,
       .alcheire-logo-stage::before,

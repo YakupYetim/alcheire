@@ -6,7 +6,9 @@ import re
 import json
 import math
 import time
+import hmac
 import hashlib
+import secrets
 import logging
 import tempfile
 import datetime
@@ -53,6 +55,7 @@ ANISKIP_CACHE_PATH = os.path.join(PROJECT_ROOT, "aniskip_cache.json")
 NEWS_CACHE_PATH = os.path.join(PROJECT_ROOT, "news_cache.json")
 AI_CONFIG_PATH = os.path.join(_SECRET_DATA_DIR, "ai_config.json")
 ANILIST_CONFIG_PATH = os.path.join(_SECRET_DATA_DIR, "anilist_config.json")
+LAN_AUTH_CONFIG_PATH = os.path.join(_SECRET_DATA_DIR, "lan_auth.json")
 LIBRARY_CONFIG_PATH = os.path.join(PROJECT_ROOT, "library_config.json")
 
 # Incomplete download patterns to filter out of playable library
@@ -621,6 +624,157 @@ def clear_anilist_token() -> Dict[str, Any]:
 def get_stored_anilist_token() -> str:
     """Returns the stored AniList OAuth token for server-side requests."""
     return load_anilist_config().get("token", "")
+
+
+# -----------------------------------------------------------------------------
+# LAN / Wi-Fi PIN Authentication (PBKDF2-HMAC-SHA256 + Signed HttpOnly Cookie)
+# -----------------------------------------------------------------------------
+_lan_auth_lock = threading.RLock()
+_LAN_AUTH_PBKDF2_ITERS = 200_000
+_LAN_SESSION_COOKIE_NAME = "alcheire_lan_session"
+_LAN_SESSION_TTL_SEC = 30 * 24 * 3600
+_PROCESS_ENV_PIN_SECRET = secrets.token_bytes(32)
+
+
+def get_active_env_lan_pin() -> str:
+    """Returns the environment-managed LAN PIN if ALCHEIRE_LAN_PIN is configured."""
+    return str(os.environ.get("ALCHEIRE_LAN_PIN") or "").strip()
+
+
+def load_lan_auth_config(raise_on_io_error: bool = False) -> Dict[str, Any]:
+    """Loads persisted LAN PIN metadata (hash, salt, session secret) from lan_auth.json."""
+    raw = _read_json_dict(resolve_runtime_path("LAN_AUTH_CONFIG_PATH"), _lan_auth_lock, raise_on_io_error=raise_on_io_error)
+    return {
+        "enabled": bool(raw.get("enabled")),
+        "pinHash": str(raw.get("pinHash") or "").strip(),
+        "salt": str(raw.get("salt") or "").strip(),
+        "sessionSecret": str(raw.get("sessionSecret") or "").strip(),
+        "updatedAt": max(0, _safe_int(raw.get("updatedAt"), 0)),
+    }
+
+
+def is_lan_pin_enabled() -> bool:
+    """Returns True when either ALCHEIRE_LAN_PIN env var or a persisted LAN PIN is active."""
+    if get_active_env_lan_pin():
+        return True
+    cfg = load_lan_auth_config()
+    return bool(cfg.get("enabled") and cfg.get("pinHash") and cfg.get("salt"))
+
+
+def get_public_lan_auth_status() -> Dict[str, Any]:
+    """Returns safe LAN PIN status without exposing hash, salt, or signing secrets."""
+    env_pin = get_active_env_lan_pin()
+    cfg = load_lan_auth_config()
+    enabled = bool(env_pin) or bool(cfg.get("enabled") and cfg.get("pinHash") and cfg.get("salt"))
+    return {
+        "pinEnabled": enabled,
+        "envManaged": bool(env_pin),
+        "updatedAt": max(0, _safe_int(cfg.get("updatedAt"), 0)),
+    }
+
+
+def save_lan_auth_pin(raw_pin: str) -> Dict[str, Any]:
+    """Validates and saves a PBKDF2-HMAC-SHA256 hashed LAN PIN, rotating the session secret."""
+    if not isinstance(raw_pin, str):
+        raise ValueError("PIN metin olmalıdır")
+    pin = raw_pin.strip()
+    if any(ch in pin for ch in ("\r", "\n", "\x00")):
+        raise ValueError("PIN geçersiz kontrol karakteri içeriyor")
+    if len(pin) < 4 or len(pin) > 32:
+        raise ValueError("PIN 4 ile 32 karakter arasında olmalıdır")
+    with _lan_auth_lock:
+        salt = secrets.token_bytes(16)
+        pin_hash = hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"), salt, _LAN_AUTH_PBKDF2_ITERS).hex()
+        payload = {
+            "enabled": True,
+            "pinHash": pin_hash,
+            "salt": salt.hex(),
+            "sessionSecret": secrets.token_hex(32),
+            "updatedAt": int(time.time() * 1000),
+        }
+        _write_json_atomic(resolve_runtime_path("LAN_AUTH_CONFIG_PATH"), payload, _lan_auth_lock, private=True)
+        return get_public_lan_auth_status()
+
+
+def clear_lan_auth_pin() -> Dict[str, Any]:
+    """Disables the persisted LAN PIN and rotates sessionSecret to revoke all active phone sessions."""
+    with _lan_auth_lock:
+        payload = {
+            "enabled": False,
+            "pinHash": "",
+            "salt": "",
+            "sessionSecret": secrets.token_hex(32),
+            "updatedAt": int(time.time() * 1000),
+        }
+        _write_json_atomic(resolve_runtime_path("LAN_AUTH_CONFIG_PATH"), payload, _lan_auth_lock, private=True)
+        return get_public_lan_auth_status()
+
+
+def verify_lan_pin(candidate_pin: str) -> bool:
+    """Constant-time verification of a candidate LAN PIN against env var or persisted PBKDF2 hash."""
+    if not isinstance(candidate_pin, str):
+        return False
+    pin = candidate_pin.strip()
+    if not pin or len(pin) > 64 or any(ch in pin for ch in ("\r", "\n", "\x00")):
+        return False
+    env_pin = get_active_env_lan_pin()
+    if env_pin:
+        return hmac.compare_digest(env_pin, pin)
+    cfg = load_lan_auth_config()
+    if not (cfg.get("enabled") and cfg.get("pinHash") and cfg.get("salt")):
+        return False
+    try:
+        salt_bytes = bytes.fromhex(cfg["salt"])
+    except ValueError:
+        return False
+    computed = hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"), salt_bytes, _LAN_AUTH_PBKDF2_ITERS).hex()
+    return hmac.compare_digest(cfg["pinHash"], computed)
+
+
+def _get_lan_session_signing_key() -> Optional[bytes]:
+    env_pin = get_active_env_lan_pin()
+    if env_pin:
+        return hmac.new(_PROCESS_ENV_PIN_SECRET, env_pin.encode("utf-8"), hashlib.sha256).digest()
+    cfg = load_lan_auth_config()
+    if not (cfg.get("enabled") and cfg.get("pinHash") and cfg.get("salt") and cfg.get("sessionSecret")):
+        return None
+    try:
+        key = bytes.fromhex(cfg["sessionSecret"])
+        return key if len(key) >= 16 else None
+    except ValueError:
+        return None
+
+
+def create_lan_session_token(ttl_sec: int = _LAN_SESSION_TTL_SEC) -> Optional[str]:
+    """Mints an HMAC-SHA256 signed session token bound to the current PIN secret."""
+    key = _get_lan_session_signing_key()
+    if not key:
+        return None
+    exp = int(time.time()) + max(60, int(ttl_sec))
+    nonce = secrets.token_hex(16)
+    msg = f"v1.{exp}.{nonce}"
+    sig = hmac.new(key, msg.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{msg}.{sig}"
+
+
+def verify_lan_session_token(token: str) -> bool:
+    """Validates signature, version, and expiry of an alcheire_lan_session token."""
+    if not isinstance(token, str) or not token:
+        return False
+    key = _get_lan_session_signing_key()
+    if not key:
+        return False
+    parts = token.strip().split(".")
+    if len(parts) != 4:
+        return False
+    ver, exp_s, nonce, sig = parts
+    if ver != "v1" or not exp_s.isdigit() or len(nonce) != 32 or len(sig) != 64:
+        return False
+    if int(exp_s) <= int(time.time()):
+        return False
+    msg = f"{ver}.{exp_s}.{nonce}"
+    expected_sig = hmac.new(key, msg.encode("ascii"), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected_sig, sig)
 
 
 def _read_json_dict(path: str, lock: Optional[Any] = None, raise_on_io_error: bool = False) -> Dict[str, Any]:
@@ -1256,6 +1410,35 @@ def _is_episode_id_belonging_to_anime(anime_id: str, episode_id: str) -> bool:
     return False
 
 
+_MAX_WATCH_HISTORY_ANIMES = 2000
+_MAX_WATCH_HISTORY_EPS_PER_ANIME = 5000
+
+
+def _sanitize_watch_history_episode(ep_val: Dict[str, Any]) -> Dict[str, Any]:
+    """Keeps only known scalar progress fields to prevent unbounded user_state.json growth."""
+    out: Dict[str, Any] = {}
+    for num_key in ("currentTime", "duration", "progress"):
+        if num_key in ep_val and not isinstance(ep_val[num_key], bool):
+            try:
+                fv = float(ep_val[num_key])
+                if math.isfinite(fv) and fv >= 0.0:
+                    out[num_key] = round(fv, 3)
+            except (TypeError, ValueError):
+                pass
+    for int_key in ("lastUpdated", "episodeNumber", "seasonNumber", "watchedAt"):
+        if int_key in ep_val and not isinstance(ep_val[int_key], bool):
+            iv = _safe_int(ep_val[int_key], 0)
+            if iv >= 0:
+                out[int_key] = iv
+    for bool_key in ("watched", "completed", "manualWatched"):
+        if bool_key in ep_val:
+            out[bool_key] = bool(ep_val[bool_key])
+    for str_key, max_len in (("title", 200), ("episodeId", 160), ("animeId", 160)):
+        if str_key in ep_val and ep_val[str_key] is not None:
+            out[str_key] = str(ep_val[str_key]).strip()[:max_len]
+    return out
+
+
 def _sanitize_watch_history(hist: Optional[Dict[str, Any]]) -> tuple:
     """Removes cross-anime foreign episodes and repairs lastEpisodeId / lastWatched."""
     if not hist or not isinstance(hist, dict):
@@ -1268,26 +1451,39 @@ def _sanitize_watch_history(hist: Optional[Dict[str, Any]]) -> tuple:
     best_overall_pair = None
 
     for raw_aid, raw_a in raw_animes.items():
-        aid = str(raw_aid or "").strip()
+        if len(clean_animes) >= _MAX_WATCH_HISTORY_ANIMES:
+            modified = True
+            break
+        aid = str(raw_aid or "").strip()[:160]
         if not aid or not isinstance(raw_a, dict):
             modified = True
             continue
-        a_copy = dict(raw_a)
-        if a_copy.get("animeId") != aid:
-            a_copy["animeId"] = aid
+        a_copy: Dict[str, Any] = {
+            "animeId": aid,
+            "lastWatchedAt": max(0, _safe_int(raw_a.get("lastWatchedAt"), 0)),
+        }
+        if raw_a.get("lastEpisodeId") is not None:
+            a_copy["lastEpisodeId"] = str(raw_a.get("lastEpisodeId") or "").strip()[:160] or None
+        if raw_a.get("title") is not None:
+            a_copy["title"] = str(raw_a.get("title") or "").strip()[:200]
+        if raw_a.get("animeId") != aid:
             modified = True
-        raw_eps = a_copy.get("episodes") if isinstance(a_copy.get("episodes"), dict) else {}
+        raw_eps = raw_a.get("episodes") if isinstance(raw_a.get("episodes"), dict) else {}
         clean_eps: Dict[str, Any] = {}
         best_ep_id = None
         best_ep_key = (-1, -1)
         for raw_eid, ep_val in raw_eps.items():
-            eid = str(raw_eid or "").strip()
+            if len(clean_eps) >= _MAX_WATCH_HISTORY_EPS_PER_ANIME:
+                modified = True
+                break
+            eid = str(raw_eid or "").strip()[:160]
             if not _is_episode_id_belonging_to_anime(aid, eid) or not isinstance(ep_val, dict):
                 modified = True
                 continue
-            clean_eps[eid] = ep_val
-            ep_ts = max(0, _safe_int(ep_val.get("lastUpdated"), 0))
-            ep_num = max(0, _safe_int(ep_val.get("episodeNumber"), 0))
+            sanitized_ep = _sanitize_watch_history_episode(ep_val)
+            clean_eps[eid] = sanitized_ep
+            ep_ts = max(0, _safe_int(sanitized_ep.get("lastUpdated"), 0))
+            ep_num = max(0, _safe_int(sanitized_ep.get("episodeNumber"), 0))
             if (ep_ts, ep_num) >= best_ep_key:
                 best_ep_key = (ep_ts, ep_num)
                 best_ep_id = eid
@@ -1397,8 +1593,12 @@ def save_user_state_patch(payload: Dict[str, Any], is_localhost: bool = True) ->
             raw_inc_ts = inc_x.get("updatedAt") if "updatedAt" in inc_x else payload.get("clientExtrasUpdatedAt")
             inc_extras_ts = max(0, _safe_int(raw_inc_ts, 0)) if raw_inc_ts is not None else 0
             inc_extras_ts = min(inc_extras_ts, now_ms + 300_000)
-            # Allow overwrite if replace=True, or no client timestamp (explicit legacy/test patch), or client timestamp >= server
-            allow_extras_overwrite = is_replace or (raw_inc_ts is None) or (inc_extras_ts >= cur_extras_ts)
+            # On LAN, require an explicit client timestamp >= server timestamp to overwrite userExtras
+            allow_extras_overwrite = (
+                is_replace
+                or (is_localhost and raw_inc_ts is None)
+                or (raw_inc_ts is not None and inc_extras_ts >= cur_extras_ts)
+            )
 
             if allow_extras_overwrite:
                 if isinstance(inc_x.get("ratings"), dict):

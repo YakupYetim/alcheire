@@ -645,8 +645,14 @@
       const section = document.getElementById('crimsonAlchemyThemeSection');
       if (!section || !section.classList) return;
       const unlocked = isCrimsonAlchemyUnlocked();
-      section.classList.toggle('hidden', !unlocked);
-      section.classList.toggle('ash-bar-item-hidden', !unlocked);
+      section.classList.remove('hidden', 'ash-bar-item-hidden');
+      section.classList.toggle('border-red-900/50', unlocked);
+      section.classList.toggle('border-zinc-800', !unlocked);
+
+      const lockedHint = document.getElementById('crimsonAlchemyLockedHint');
+      const unlockedContent = document.getElementById('crimsonAlchemyUnlockedContent');
+      if (lockedHint && lockedHint.classList) lockedHint.classList.toggle('hidden', unlocked);
+      if (unlockedContent && unlockedContent.classList) unlockedContent.classList.toggle('hidden', !unlocked);
       if (!unlocked || typeof document.querySelectorAll !== 'function') return;
 
       const activeKey = isCrimsonAlchemyActive() ? 'crimson-alchemy' : 'normal';

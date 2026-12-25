@@ -48,6 +48,24 @@ class TestSecurityHardening(unittest.TestCase):
         server.NEWS_CACHE_PATH = os.path.join(cls.tmp_dir.name, "news_cache.json")
         cls.orig_user_state = server.USER_STATE_PATH
         server.USER_STATE_PATH = os.path.join(cls.tmp_dir.name, "user_state.json")
+        import backend.config as b_cfg
+        cls.b_cfg = b_cfg
+        cls.orig_cfg_paths = {}
+        for attr, fname in (
+            ("AI_CONFIG_PATH", "ai_config.json"),
+            ("ANILIST_CONFIG_PATH", "anilist_config.json"),
+            ("LAN_AUTH_CONFIG_PATH", "lan_auth.json"),
+            ("ANILIST_ACCOUNT_CACHE_PATH", "anilist_account_cache.json"),
+            ("ENRICH_CACHE_PATH", "enriched_cache.json"),
+            ("ANISKIP_CACHE_PATH", "aniskip_cache.json"),
+            ("LIBRARY_CONFIG_PATH", "library_config.json"),
+            ("CUSTOM_METADATA_PATH", "custom_metadata.json"),
+            ("NEWS_CACHE_PATH", "news_cache.json"),
+            ("USER_STATE_PATH", "user_state.json"),
+        ):
+            if hasattr(b_cfg, attr):
+                cls.orig_cfg_paths[attr] = getattr(b_cfg, attr)
+                setattr(b_cfg, attr, os.path.join(cls.tmp_dir.name, fname))
 
         db_missing = os.path.join(cls.tmp_dir.name, "nonexistent.db")
         cls.lib_service = server.MediaLibraryService(cls.lib_dir, db_missing, cls.posters_dir)
@@ -71,6 +89,8 @@ class TestSecurityHardening(unittest.TestCase):
             server.CUSTOM_METADATA_PATH = cls.orig_custom_meta
             server.NEWS_CACHE_PATH = cls.orig_news_cache
             server.USER_STATE_PATH = cls.orig_user_state
+            for attr, orig_val in cls.orig_cfg_paths.items():
+                setattr(cls.b_cfg, attr, orig_val)
             cls.tmp_dir.cleanup()
 
     def _request(self, method: str, path: str, body=None, headers=None):
@@ -808,6 +828,219 @@ class TestSecurityHardening(unittest.TestCase):
         utf16_payload = "<!DOCTYPE x><rss></rss>".encode("utf-16")
         with self.assertRaises(ValueError):
             b_int.AnimeNewsService._parse_rss_feed("test", utf16_payload)
+
+    def test_service_worker_js_valid_syntax(self):
+        """Generated /sw.js must pass node --check without syntax errors."""
+        import subprocess
+        from backend.pwa import build_service_worker_js
+        sw = build_service_worker_js()
+        sw_bytes = sw if isinstance(sw, bytes) else sw.encode("utf-8")
+        proc = subprocess.run(["node", "--check"], input=sw_bytes, capture_output=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf-8", "replace"))
+
+    def test_sanitize_anime_for_remote_strips_paths(self):
+        """LAN sanitization must strip videoPath, folderName, and other local OS path fields."""
+        raw = {
+            "id": "demo",
+            "libraryRoot": "C:\\Users\\alice\\Videos",
+            "folder": "C:\\Users\\alice\\Videos\\Demo",
+            "folderPath": "C:\\Users\\alice\\Videos\\Demo",
+            "folderName": "Demo",
+            "episodes": [{"id": "demo-s01e01", "videoPath": "C:\\Users\\alice\\Videos\\Demo\\ep1.mp4", "title": "Ep 1"}],
+        }
+        cleaned = server.StreamingRequestHandler._sanitize_anime_for_remote(raw)
+        for key in ("libraryRoot", "folder", "folderPath", "folderName"):
+            self.assertNotIn(key, cleaned)
+        self.assertNotIn("videoPath", cleaned["episodes"][0])
+        self.assertEqual(cleaned["episodes"][0]["title"], "Ep 1")
+
+    def test_server_heartbeat_restricted_to_localhost(self):
+        """POST /api/server/heartbeat must return 403 for non-localhost clients."""
+        with patch.object(server.StreamingRequestHandler, "_is_localhost_client", return_value=False):
+            st, _, _ = self._request(
+                "POST",
+                "/api/server/heartbeat",
+                {"clientId": "attacker-1", "event": "ping"},
+                headers={"Content-Type": "application/json"},
+            )
+            self.assertEqual(st, 403)
+
+    def test_is_path_within_handles_drive_root(self):
+        """is_path_within must accept files directly under a drive root like D:\\."""
+        if os.name == "nt":
+            self.assertTrue(b_sec.is_path_within(r"D:\Anime\ep1.mp4", "D:\\"))
+            self.assertFalse(b_sec.is_path_within(r"C:\Windows\System32", "D:\\"))
+        else:
+            self.assertTrue(b_sec.is_path_within("/Anime/ep1.mp4", "/"))
+        self.assertFalse(b_sec.is_path_within(os.path.join(self.tmp_dir.name, "..", "outside.mp4"), self.tmp_dir.name))
+
+    def test_ai_chat_non_scalar_episode_number_returns_400(self):
+        """POST /api/ai/chat with non-scalar episodeNumber must return 400 (not drop connection)."""
+        st, _, _ = self._request(
+            "POST",
+            "/api/ai/chat",
+            {"animeId": "demo", "episodeNumber": [1], "message": "hi"},
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(st, 400)
+
+    def test_metadata_rejects_encoded_slash_in_poster_url(self):
+        """POST /api/metadata must reject percent-encoded slashes in /api/posters/ URLs."""
+        st, _, _ = self._request(
+            "POST",
+            "/api/metadata",
+            {"animeId": "demo", "posterUrl": "/api/posters/foo%2fbar.jpg"},
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(st, 400)
+
+    def test_screenshots_get_does_not_create_dir_when_absent(self):
+        """GET /api/screenshots must not create Ekran Görüntüleri folder on disk when missing."""
+        shots_dir = os.path.join(self.lib_dir, "Ekran Görüntüleri")
+        if os.path.isdir(shots_dir):
+            shutil.rmtree(shots_dir)
+        st, _, raw = self._request("GET", "/api/screenshots")
+        self.assertEqual(st, 200)
+        data = json.loads(raw.decode("utf-8"))
+        self.assertEqual(data["totalCount"], 0)
+        self.assertFalse(os.path.exists(shots_dir))
+
+    def test_lan_user_state_patch_without_timestamp_preserves_extras(self):
+        """save_user_state_patch with is_localhost=False and no updatedAt must not wipe userExtras."""
+        import backend.config as b_cfg
+        orig_us = b_cfg.save_user_state_patch(
+            {"replace": True, "userExtras": {"ratings": {"demo": 9}, "favorites": ["demo"], "updatedAt": 1000}},
+            is_localhost=True,
+        )
+        self.assertEqual(orig_us["userExtras"]["ratings"].get("demo"), 9)
+        after = b_cfg.save_user_state_patch(
+            {"userExtras": {"ratings": {}, "favorites": []}},
+            is_localhost=False,
+        )
+        self.assertEqual(after["userExtras"]["ratings"].get("demo"), 9)
+        self.assertIn("demo", after["userExtras"]["favorites"])
+
+    def test_lan_pin_full_security_lifecycle(self):
+        """End-to-end verification of PBKDF2 storage, LAN gate, cookie session, rotation, lockout, logout, and defaults."""
+        import time
+        import backend.config as b_cfg
+        import backend.http_handler as b_hh
+        json_hdr = {"Content-Type": "application/json"}
+
+        with patch.dict(os.environ, {"ALCHEIRE_LAN_PIN": ""}, clear=False):
+            # 1. Validation & PBKDF2 storage (no plaintext PIN on disk)
+            for bad_pin in ("123", "a" * 33, "12\r\n34", "12\x0034"):
+                with self.assertRaises(ValueError):
+                    b_cfg.save_lan_auth_pin(bad_pin)
+            st_set = b_cfg.save_lan_auth_pin("myPin99")
+            self.assertTrue(st_set["pinEnabled"])
+            with open(b_cfg.LAN_AUTH_CONFIG_PATH, "r", encoding="utf-8") as fh:
+                raw_cfg = fh.read()
+            self.assertNotIn("myPin99", raw_cfg)
+            self.assertIn("pinHash", raw_cfg)
+            self.assertIn("salt", raw_cfg)
+
+            try:
+                # Clear brute-force buckets
+                with b_hh._lan_auth_fail_lock:
+                    b_hh._lan_auth_fail_buckets.clear()
+
+                # 2. Non-localhost blocked with 401 when PIN enabled; shell & status remain 200
+                with patch.object(server.StreamingRequestHandler, "_is_localhost_client", return_value=False):
+                    for method, path, body in (
+                        ("GET", "/api/library", None),
+                        ("GET", "/api/user-state", None),
+                        ("GET", "/api/stream?id=demo", None),
+                        ("POST", "/api/user-state", {"userExtras": {}}),
+                        ("POST", "/api/ai/chat", {"animeId": "demo", "message": "hi"}),
+                    ):
+                        st, _, raw = self._request(method, path, body, headers=json_hdr if body is not None else None)
+                        self.assertEqual(st, 401, f"Expected 401 for {method} {path}, got {st}")
+                        self.assertEqual(json.loads(raw.decode("utf-8")).get("errorCode"), "LAN_PIN_REQUIRED")
+
+                    st_status, _, raw_status = self._request("GET", "/api/lan-auth/status")
+                    self.assertEqual(st_status, 200)
+                    st_data = json.loads(raw_status.decode("utf-8"))
+                    self.assertTrue(st_data["pinEnabled"])
+                    self.assertFalse(st_data["authenticated"])
+
+                    # 3. Valid PIN login returns HttpOnly SameSite=Strict cookie
+                    st_ok, hdrs_ok, _ = self._request("POST", "/api/lan-auth/verify", {"pin": "myPin99"}, headers=json_hdr)
+                    self.assertEqual(st_ok, 200)
+                    set_cookie = hdrs_ok.get("Set-Cookie") or hdrs_ok.get("set-cookie") or ""
+                    self.assertIn("alcheire_lan_session=", set_cookie)
+                    self.assertIn("HttpOnly", set_cookie)
+                    self.assertIn("SameSite=Strict", set_cookie)
+                    cookie_pair = set_cookie.split(";", 1)[0]
+                    auth_hdr = {"Content-Type": "application/json", "Cookie": cookie_pair}
+
+                    # Authenticated LAN can read library, write user-state, and save screenshots
+                    st_lib, _, _ = self._request("GET", "/api/library", headers={"Cookie": cookie_pair})
+                    self.assertEqual(st_lib, 200)
+                    st_us, _, _ = self._request("POST", "/api/user-state", {"userExtras": {"favorites": ["demo"], "updatedAt": int(time.time() * 1000)}}, headers=auth_hdr)
+                    self.assertEqual(st_us, 200)
+                    png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+                    st_shot, _, raw_shot = self._request(
+                        "POST",
+                        "/api/screenshots",
+                        {"action": "save", "animeId": "pin-shot", "imageData": "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii")},
+                        headers=auth_hdr,
+                    )
+                    self.assertEqual(st_shot, 200)
+                    shot_id = json.loads(raw_shot.decode("utf-8"))["item"]["id"]
+
+                    # PC-only endpoints remain 403 even WITH valid LAN session cookie
+                    for pc_path, pc_body in (
+                        ("/api/lan-auth/config", {"action": "clear"}),
+                        ("/api/server/shutdown", {}),
+                        ("/api/anime/purge-files", {"animeId": "demo", "confirm": True}),
+                        ("/api/metadata", {"animeId": "demo", "title": "Hack"}),
+                    ):
+                        st_pc, _, _ = self._request("POST", pc_path, pc_body, headers=auth_hdr)
+                        self.assertEqual(st_pc, 403, f"Expected 403 for PC-only {pc_path}, got {st_pc}")
+
+                # Clean up shot on localhost
+                self._request("POST", "/api/screenshots", {"action": "delete", "id": shot_id}, headers=json_hdr)
+
+                # 4. Rotating PIN on localhost invalidates previous cookie immediately
+                st_rot, _, _ = self._request("POST", "/api/lan-auth/config", {"action": "set", "pin": "newPin42"}, headers=json_hdr)
+                self.assertEqual(st_rot, 200)
+                with patch.object(server.StreamingRequestHandler, "_is_localhost_client", return_value=False):
+                    st_stale, _, _ = self._request("GET", "/api/library", headers={"Cookie": cookie_pair})
+                    self.assertEqual(st_stale, 401)
+
+                    # 5. Brute-force lockout after 5 wrong attempts
+                    for _ in range(5):
+                        st_bad, _, _ = self._request("POST", "/api/lan-auth/verify", {"pin": "wrong"}, headers=json_hdr)
+                        self.assertEqual(st_bad, 401)
+                    st_lock, _, raw_lock = self._request("POST", "/api/lan-auth/verify", {"pin": "newPin42"}, headers=json_hdr)
+                    self.assertEqual(st_lock, 429)
+                    lock_json = json.loads(raw_lock.decode("utf-8"))
+                    self.assertEqual(lock_json.get("errorCode"), "LAN_PIN_LOCKED")
+                    self.assertGreater(lock_json.get("retryAfter", 0), 0)
+
+                    # 6. Logout clears cookie
+                    st_out, hdrs_out, _ = self._request("POST", "/api/lan-auth/logout", {}, headers=json_hdr)
+                    self.assertEqual(st_out, 200)
+                    out_cookie = hdrs_out.get("Set-Cookie") or hdrs_out.get("set-cookie") or ""
+                    self.assertIn("Max-Age=0", out_cookie)
+
+                # 7. When PIN is cleared, LAN library & user-state work, AI/screenshot save stay 403
+                st_clr, _, _ = self._request("POST", "/api/lan-auth/config", {"action": "clear"}, headers=json_hdr)
+                self.assertEqual(st_clr, 200)
+                with patch.object(server.StreamingRequestHandler, "_is_localhost_client", return_value=False):
+                    st_lib2, _, _ = self._request("GET", "/api/library")
+                    self.assertEqual(st_lib2, 200)
+                    st_us2, _, _ = self._request("POST", "/api/user-state", {"userExtras": {"favorites": ["demo"], "updatedAt": int(time.time() * 1000)}}, headers=json_hdr)
+                    self.assertEqual(st_us2, 200)
+                    st_ai2, _, _ = self._request("POST", "/api/ai/chat", {"animeId": "demo", "message": "hi"}, headers=json_hdr)
+                    self.assertEqual(st_ai2, 403)
+                    st_shot2, _, _ = self._request("POST", "/api/screenshots", {"action": "save", "animeId": "demo"}, headers=json_hdr)
+                    self.assertEqual(st_shot2, 403)
+            finally:
+                b_cfg.clear_lan_auth_pin()
+                with b_hh._lan_auth_fail_lock:
+                    b_hh._lan_auth_fail_buckets.clear()
 
 
 if __name__ == "__main__":

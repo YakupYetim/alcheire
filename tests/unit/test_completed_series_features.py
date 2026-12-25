@@ -196,7 +196,11 @@ class TestCatalogStatusFilterDOM(BaseCompletedFeatureFixture):
 
         tab_active = self.dom.find_by_id("statusTabActive")
         self.assertIsNotNone(tab_active, "#statusTabActive must exist")
-        self.assertTrue("İzleniyor" in tab_active.full_text or "İzlenecekler" in tab_active.full_text)
+        self.assertTrue(
+            "İzleniyor" in tab_active.full_text
+            or "İzlenecekler" in tab_active.full_text
+            or "Devam Edenler" in tab_active.full_text
+        )
 
         tab_completed = self.dom.find_by_id("statusTabCompleted")
         self.assertIsNotNone(tab_completed, "#statusTabCompleted must exist")

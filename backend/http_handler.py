@@ -13,6 +13,7 @@ import hashlib
 import logging
 import threading
 import subprocess
+import http.cookies
 import urllib.parse
 import urllib.request
 from typing import Dict, List, Optional, Any, Tuple
@@ -42,17 +43,26 @@ from backend.config import (
     _screenshots_lock,
     _write_json_atomic,
     clear_anilist_token,
+    clear_lan_auth_pin,
+    create_lan_session_token,
+    get_active_env_lan_pin,
     get_public_ai_config,
     get_public_anilist_config,
+    get_public_lan_auth_status,
     get_stored_anilist_token,
+    is_lan_pin_enabled,
     load_custom_metadata,
     load_user_state,
+    resolve_runtime_path,
     save_ai_config,
     save_anilist_token,
     save_custom_metadata,
+    save_lan_auth_pin,
     save_library_config,
     safe_os_replace,
     save_user_state_patch,
+    verify_lan_pin,
+    verify_lan_session_token,
 )
 from backend.integrations import (
     AniListService,
@@ -60,6 +70,7 @@ from backend.integrations import (
     AnimeNewsService,
     GeminiAIService,
     _AniListHTTPError,
+    _MissingGeminiKeyError,
 )
 from backend.library import MediaLibraryService, convert_ass_to_vtt, generate_svg_poster
 from backend.pwa import (
@@ -73,11 +84,13 @@ from backend.pwa import (
 from backend.security import (
     SecurityValidationError,
     _build_attachment_header,
+    _detect_image_ext,
     _is_valid_image_bytes,
     _validate_public_http_url,
     get_client_ip,
     is_allowed_origin,
     is_localhost_client,
+    is_path_within,
     safe_urlopen,
     sanitize_filename,
 )
@@ -89,6 +102,11 @@ _picker_lock = threading.Lock()
 _library_config_lock = threading.Lock()
 _rate_limit_fallback_lock = threading.Lock()
 _rate_limit_fallback_buckets: Dict[Tuple[str, str], List[float]] = {}
+_lan_auth_fail_lock = threading.Lock()
+_lan_auth_fail_buckets: Dict[str, List[float]] = {}
+_LAN_PIN_MAX_FAILS = 5
+_LAN_PIN_WINDOW_SEC = 300.0
+_LAN_SESSION_COOKIE_NAME = "alcheire_lan_session"
 _storage_stats_fallback_lock = threading.Lock()
 _storage_stats_fallback_cache: Dict[str, Any] = {}
 _STORAGE_STATS_TTL_SEC = 45.0
@@ -171,15 +189,18 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
         if origin and self._is_allowed_origin(origin):
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Access-Control-Allow-Methods", "GET, POST, HEAD, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Range, Content-Type, Accept, X-Requested-With, X-Alcheire-CSRF")
+            self.send_header("Access-Control-Allow-Headers", "Range, Content-Type, Accept, X-Requested-With, X-Alcheire-CSRF, X-Alcheire-Pin")
             self.send_header("Access-Control-Expose-Headers", "Content-Range, Accept-Ranges, Content-Length, Content-Type, ETag")
 
-    def send_json(self, data: Any, status: int = 200) -> None:
+    def send_json(self, data: Any, status: int = 200, extra_headers: Optional[List[Tuple[str, str]]] = None) -> None:
         payload = json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+        if extra_headers:
+            for hk, hv in extra_headers:
+                self.send_header(hk, hv)
         self.send_security_headers()
         self.send_cors_headers()
         self.end_headers()
@@ -189,7 +210,30 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
                 pass
 
+    def _drain_request_body(self, max_drain: int = 256 * 1024) -> None:
+        """Consumes small unread POST bodies before closing so Windows does not emit TCP RST (WinError 10053)."""
+        if getattr(self, "_body_read", False):
+            return
+        try:
+            length = int(self.headers.get("Content-Length") or "0")
+        except (TypeError, ValueError):
+            return
+        if length <= 0 or length > max_drain:
+            return
+        self._body_read = True
+        remaining = length
+        try:
+            while remaining > 0:
+                chunk = self.rfile.read(min(remaining, 16384))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+        except Exception:
+            pass
+
     def send_error_response(self, status: int, message: str, error_code: Optional[str] = None) -> None:
+        if getattr(self, "command", "") == "POST" and not getattr(self, "_body_read", False):
+            self._drain_request_body()
         body: Dict[str, Any] = {"error": message, "status": status}
         if error_code:
             body["errorCode"] = error_code
@@ -230,28 +274,97 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             buckets[key] = timestamps
             return True
 
+    def _get_cookie(self, name: str) -> str:
+        raw_cookie = self.headers.get("Cookie") or ""
+        if not raw_cookie:
+            return ""
+        try:
+            jar = http.cookies.SimpleCookie()
+            jar.load(raw_cookie)
+            morsel = jar.get(name)
+            return str(morsel.value).strip() if morsel is not None else ""
+        except Exception:
+            for part in raw_cookie.split(";"):
+                if "=" in part:
+                    k, v = part.split("=", 1)
+                    if k.strip() == name:
+                        return v.strip()
+            return ""
+
+    def _is_lan_authenticated(self) -> bool:
+        if self._is_localhost_client():
+            return True
+        if not is_lan_pin_enabled():
+            return False
+        sess_tok = self._get_cookie(_LAN_SESSION_COOKIE_NAME)
+        if sess_tok and verify_lan_session_token(sess_tok):
+            return True
+        provided_pin = (self.headers.get("X-Alcheire-Pin") or "").strip()
+        if provided_pin and verify_lan_pin(provided_pin):
+            return True
+        return False
+
+    def _enforce_lan_pin_gate(self, path: str, is_post: bool = False) -> bool:
+        if self._is_localhost_client() or not is_lan_pin_enabled():
+            return True
+        if is_post:
+            if path in ("/api/lan-auth/verify", "/api/lan-auth/logout"):
+                return True
+        else:
+            if (
+                path in (
+                    "/",
+                    "/index.html",
+                    "/standalone.html",
+                    "/tailwindcss.js",
+                    "/manifest.webmanifest",
+                    "/sw.js",
+                    "/favicon.ico",
+                    "/api/pwa-icon.svg",
+                    "/api/pwa-icon-192.png",
+                    "/api/pwa-icon-512.png",
+                    "/api/lan-auth/status",
+                    "/news",
+                    "/news/",
+                )
+                or path.startswith("/static/")
+                or path.startswith("/series/")
+                or path.startswith("/watch/")
+            ):
+                return True
+        if self._is_lan_authenticated():
+            return True
+        self.send_error_response(401, "Wi-Fi erişimi için şifre (PIN) gerekli", error_code="LAN_PIN_REQUIRED")
+        return False
+
     def _require_localhost_or_lan_pin(self) -> bool:
         if self._is_localhost_client():
             return True
-        expected_pin = os.environ.get("ALCHEIRE_LAN_PIN", "").strip()
-        provided_pin = (self.headers.get("X-Alcheire-Pin") or "").strip()
-        if expected_pin and provided_pin and hmac.compare_digest(expected_pin, provided_pin):
-            return True
+        if is_lan_pin_enabled():
+            if self._is_lan_authenticated():
+                return True
+            self.send_error_response(401, "Wi-Fi erişimi için şifre (PIN) gerekli", error_code="LAN_PIN_REQUIRED")
+            return False
         self.send_error_response(403, "Access Denied: Endpoint requires localhost or valid X-Alcheire-Pin")
         return False
 
     def _is_missing_ai_key_error(self, exc: Exception) -> bool:
+        if isinstance(exc, _MissingGeminiKeyError):
+            return True
         msg = str(exc).lower()
-        if any(k in msg for k in ("api key", "api anahtar", "api_key", "missing_api_key")):
+        if any(k in msg for k in ("geçersiz", "yetkisiz", "invalid", "unauthorized", "permission")):
+            return False
+        if any(k in msg for k in ("kayıtlı değil", "anahtarı gerekli", "missing_api_key", "api key required", "not configured")):
             return True
         try:
-            return not bool(get_public_ai_config().get("hasApiKey"))
+            cfg = get_public_ai_config()
+            return not bool(cfg.get("hasKey") or cfg.get("hasApiKey"))
         except Exception:
             return False
 
     @staticmethod
     def _sanitize_anime_for_remote(anime: Dict[str, Any]) -> Dict[str, Any]:
-        hidden = ("libraryRoot", "folder", "folderPath")
+        hidden = ("libraryRoot", "folder", "folderPath", "folderName", "videoPath", "subtitlePath", "filePath")
         cleaned = {k: v for k, v in anime.items() if k not in hidden}
         if isinstance(cleaned.get("episodes"), list):
             cleaned["episodes"] = [
@@ -284,6 +397,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
         if length > max_bytes:
             raise ValueError("İstek gövdesi çok büyük")
         raw = self.rfile.read(length)
+        self._body_read = True
         try:
             data = json.loads(raw.decode("utf-8"))
         except Exception as exc:
@@ -317,6 +431,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         """Handles POST REST API requests."""
         self._is_head_request = False
+        self._body_read = False
         origin = (self.headers.get("Origin") or "").strip()
         if origin and not self._is_allowed_origin(origin):
             self.send_error_response(403, "Origin not allowed")
@@ -339,7 +454,15 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                 return
         if path != "/api/server/heartbeat" and hasattr(self.server, "touch_activity"):
             self.server.touch_activity()  # type: ignore
-        if path == "/api/metadata":
+        if not self._enforce_lan_pin_gate(path, is_post=True):
+            return
+        if path == "/api/lan-auth/verify":
+            self.handle_lan_auth_verify()
+        elif path == "/api/lan-auth/logout":
+            self.handle_lan_auth_logout()
+        elif path == "/api/lan-auth/config":
+            self.handle_lan_auth_config()
+        elif path == "/api/metadata":
             self.handle_metadata_post()
         elif path == "/api/library":
             self.handle_library_post(query)
@@ -419,8 +542,13 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             self.end_headers()
             return
 
+        if not self._enforce_lan_pin_gate(path, is_post=False):
+            return
+
         # 2. REST Endpoints
-        if path in ("/api/health", "/health"):
+        if path == "/api/lan-auth/status":
+            self.handle_lan_auth_status()
+        elif path in ("/api/health", "/health"):
             self.handle_health()
         elif path in ("/api/library", "/api/animes"):
             self.handle_library()
@@ -628,7 +756,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
 
         if ext_req_low != ".svg" and os.path.exists(file_path) and os.path.isfile(file_path):
             real_file = os.path.realpath(file_path)
-            if not real_file.startswith(real_posters + os.sep):
+            if not is_path_within(real_file, real_posters, allow_equal=False):
                 self.send_error_response(403, "Access Denied: Path traversal detected")
                 return
             ext = os.path.splitext(real_file)[1].lower()
@@ -707,11 +835,14 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             return
 
         sub_clean = sub_file.replace("/", os.sep).replace("\\", os.sep).lstrip(os.sep)
+        if "\x00" in sub_clean or any(":" in seg for seg in sub_clean.split(os.sep)):
+            self.send_error_response(403, "Access Denied: Invalid subtitle path")
+            return
         candidate = os.path.join(self.library_root, sub_clean)
         real_target = os.path.realpath(candidate)
         real_root = os.path.realpath(self.library_root)
 
-        if not (real_target == real_root or real_target.startswith(real_root + os.sep)):
+        if not is_path_within(real_target, real_root):
             self.send_error_response(403, "Access Denied: Path traversal detected")
             return
 
@@ -726,7 +857,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                 alt_candidate = real_target[:-4] + alt_ext
                 if os.path.exists(alt_candidate):
                     real_alt = os.path.realpath(alt_candidate)
-                    if not (real_alt == real_root or real_alt.startswith(real_root + os.sep)):
+                    if not is_path_within(real_alt, real_root):
                         self.send_error_response(403, "Access Denied: Path traversal detected")
                         return
                     real_target = real_alt
@@ -942,16 +1073,28 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                 updates["episodePrefix"] = str(payload["episodePrefix"] or "").strip()
 
             if "year" in payload and str(payload["year"]).strip():
-                updates["year"] = int(payload["year"])
+                if isinstance(payload["year"], bool):
+                    raise ValueError("year geçerli bir yıl tam sayısı olmalıdır")
+                year_val = int(payload["year"])
+                if not (1900 <= year_val <= 2100):
+                    raise ValueError("year 1900 ile 2100 arasında olmalıdır")
+                updates["year"] = year_val
 
             if "rating" in payload and str(payload["rating"]).strip():
+                if isinstance(payload["rating"], bool):
+                    raise ValueError("rating 0.0 ile 10.0 arasında sonlu bir sayı olmalıdır")
                 rating_val = float(payload["rating"])
                 if not math.isfinite(rating_val) or not (0.0 <= rating_val <= 10.0):
                     raise ValueError("rating 0.0 ile 10.0 arasında sonlu bir sayı olmalıdır")
                 updates["rating"] = round(rating_val, 1)
 
             if "anilistId" in payload and str(payload["anilistId"]).strip():
-                updates["anilistId"] = int(payload["anilistId"])
+                if isinstance(payload["anilistId"], bool):
+                    raise ValueError("anilistId pozitif bir tam sayı olmalıdır")
+                anilist_id_val = int(payload["anilistId"])
+                if anilist_id_val <= 0:
+                    raise ValueError("anilistId pozitif bir tam sayı olmalıdır")
+                updates["anilistId"] = anilist_id_val
 
             if "genres" in payload and payload["genres"] is not None:
                 raw_genres = payload["genres"]
@@ -965,8 +1108,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             if poster_url:
                 if poster_url.lower().startswith(("http://", "https://")):
                     safe_slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", anime_id).strip("_") or "anime"
-                    dest_path = os.path.join(self.posters_dir, f"custom_{safe_slug}.jpg")
-                    tmp_img = f"{dest_path}.tmp.{os.getpid()}.{threading.get_ident()}"
+                    tmp_img = ""
                     try:
                         safe_poster_url = _validate_public_http_url(poster_url, "posterUrl")
                         req = urllib.request.Request(
@@ -977,20 +1119,23 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                             img_bytes = resp.read(MAX_POSTER_DOWNLOAD_BYTES + 1)
                         if len(img_bytes) > MAX_POSTER_DOWNLOAD_BYTES:
                             raise SecurityValidationError("Poster image exceeds 5 MB limit")
-                        if not _is_valid_image_bytes(img_bytes):
+                        img_ext = _detect_image_ext(img_bytes)
+                        if not img_ext:
                             raise SecurityValidationError("Invalid image format (expected PNG, JPEG, or WEBP)")
+                        dest_path = os.path.join(self.posters_dir, f"custom_{safe_slug}.{img_ext}")
+                        tmp_img = f"{dest_path}.tmp.{os.getpid()}.{threading.get_ident()}"
                         os.makedirs(self.posters_dir, exist_ok=True)
                         with open(tmp_img, "wb") as img_f:
                             img_f.write(img_bytes)
                         safe_os_replace(tmp_img, dest_path)
-                        updates["coverImage"] = f"/api/posters/custom_{safe_slug}.jpg"
+                        updates["coverImage"] = f"/api/posters/custom_{safe_slug}.{img_ext}"
                     except SecurityValidationError as exc:
                         poster_warning = str(exc)
                     except Exception as exc:
                         logger.warning("Poster download failed for %s: %s", anime_id, exc)
                         poster_warning = "Poster indirilemedi ve kaydedilmedi"
                     finally:
-                        if os.path.exists(tmp_img):
+                        if tmp_img and os.path.exists(tmp_img):
                             try:
                                 os.remove(tmp_img)
                             except OSError:
@@ -1003,6 +1148,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                         or ".." in poster_sub
                         or ".." in decoded_sub
                         or "/" in poster_sub
+                        or "/" in decoded_sub
                         or "\\" in poster_sub
                         or "\\" in decoded_sub
                         or any(ch in poster_url for ch in ('"', "'", "<", ">"))
@@ -1034,7 +1180,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                 "anime": updated_anime,
                 "warning": poster_warning,
             })
-        except ValueError as exc:
+        except (ValueError, TypeError) as exc:
             self.send_error_response(400, str(exc))
         except Exception:
             logger.exception("Metadata save failed")
@@ -1077,7 +1223,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                 return
             real_dir = os.path.realpath(dir_path)
             real_root = os.path.realpath(self.library_root)
-            if real_dir == real_root or not real_dir.startswith(real_root + os.sep):
+            if not is_path_within(real_dir, real_root, allow_equal=False):
                 self.send_error_response(403, "Access Denied: Unsafe folder path")
                 return
 
@@ -1110,7 +1256,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                     dirs[:] = [
                         d for d in dirs
                         if not os.path.islink(os.path.join(root, d))
-                        and os.path.realpath(os.path.join(root, d)).startswith(real_dir + os.sep)
+                        and is_path_within(os.path.join(root, d), real_dir, allow_equal=False)
                     ]
                     for fname in files:
                         lower_name = fname.lower()
@@ -1119,7 +1265,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                             if os.path.islink(fpath):
                                 continue
                             real_fpath = os.path.realpath(fpath)
-                            if not real_fpath.startswith(real_dir + os.sep):
+                            if not is_path_within(real_fpath, real_dir, allow_equal=False):
                                 continue
                             try:
                                 fsize = os.path.getsize(real_fpath)
@@ -1149,7 +1295,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                     for root, dirs, _files in os.walk(real_dir, topdown=False, followlinks=False):
                         for d in dirs:
                             dpath = os.path.join(root, d)
-                            if not os.path.islink(dpath) and os.path.realpath(dpath).startswith(real_dir + os.sep):
+                            if not os.path.islink(dpath) and is_path_within(dpath, real_dir, allow_equal=False):
                                 try:
                                     os.rmdir(dpath)
                                 except OSError:
@@ -1160,7 +1306,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                         pass
 
                 with _custom_meta_lock:
-                    all_meta = load_custom_metadata()
+                    all_meta = load_custom_metadata(raise_on_io_error=True)
                     removed_meta = False
                     for key in (anime["id"], str(anime.get("titleId") or ""), folder_name.lower()):
                         if key and key in all_meta:
@@ -1185,7 +1331,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                 return
 
             with _custom_meta_lock:
-                all_meta = load_custom_metadata()
+                all_meta = load_custom_metadata(raise_on_io_error=True)
                 entry = dict(all_meta.get(anime["id"], {}))
                 entry["filesPurged"] = True
                 entry["archivedTotalEpisodes"] = total_episodes
@@ -1359,7 +1505,14 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             progress = int(raw_prog) if raw_prog not in (None, "") else None
             status = payload.get("status")
             raw_score = payload.get("score")
-            score = float(raw_score) if raw_score not in (None, "") else None
+            if raw_score not in (None, ""):
+                if isinstance(raw_score, bool):
+                    raise ValueError("score 0 ile 100 arasında sonlu bir sayı olmalıdır")
+                score = float(raw_score)
+                if not math.isfinite(score) or not (0.0 <= score <= 100.0):
+                    raise ValueError("score 0 ile 100 arasında sonlu bir sayı olmalıdır")
+            else:
+                score = None
             add_favorite = bool(payload.get("addFavorite"))
             current_is_favorite = bool(payload.get("currentIsFavorite"))
 
@@ -1377,7 +1530,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                 current_is_favorite=current_is_favorite,
             )
             self.send_json(res)
-        except ValueError as exc:
+        except (ValueError, TypeError) as exc:
             self.send_error_response(400, str(exc))
         except _AniListHTTPError as exc:
             if exc.status == 429:
@@ -1401,7 +1554,14 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             progress = int(payload.get("progress") or 0)
             status = payload.get("status")
             raw_score = payload.get("score")
-            score = float(raw_score) if raw_score not in (None, "") else None
+            if raw_score not in (None, ""):
+                if isinstance(raw_score, bool):
+                    raise ValueError("score 0 ile 100 arasında sonlu bir sayı olmalıdır")
+                score = float(raw_score)
+                if not math.isfinite(score) or not (0.0 <= score <= 100.0):
+                    raise ValueError("score 0 ile 100 arasında sonlu bir sayı olmalıdır")
+            else:
+                score = None
             add_favorite = bool(payload.get("addFavorite"))
             if progress <= 0 and score is None and not add_favorite:
                 raise ValueError("Geçerli bölüm numarası (progress) gerekli")
@@ -1424,7 +1584,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                         title_hint=title,
                     )
             self.send_json(res)
-        except ValueError as exc:
+        except (ValueError, TypeError) as exc:
             self.send_error_response(400, str(exc))
         except _AniListHTTPError as exc:
             if exc.status == 429:
@@ -1444,7 +1604,115 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             "port": port,
             "lanUrl": f"http://{lan_ip}:{port}",
             "localUrl": f"http://127.0.0.1:{port}",
+            "pinEnabled": is_lan_pin_enabled(),
         }
+
+    def handle_lan_auth_status(self) -> None:
+        st = get_public_lan_auth_status()
+        is_local = self._is_localhost_client()
+        st.update({
+            "status": "ok",
+            "isLocalhost": is_local,
+            "authenticated": True if is_local or not st["pinEnabled"] else self._is_lan_authenticated(),
+        })
+        self.send_json(st)
+
+    def handle_lan_auth_verify(self) -> None:
+        if not is_lan_pin_enabled():
+            self.send_json({"status": "ok", "pinEnabled": False, "authenticated": True})
+            return
+        client_ip = self._get_client_ip() or "unknown"
+        now = time.monotonic()
+        cutoff = now - _LAN_PIN_WINDOW_SEC
+        with _lan_auth_fail_lock:
+            if len(_lan_auth_fail_buckets) > 4096:
+                stale = [k for k, v in _lan_auth_fail_buckets.items() if not v or v[-1] <= cutoff]
+                for sk in stale:
+                    _lan_auth_fail_buckets.pop(sk, None)
+            recent_fails = [ts for ts in _lan_auth_fail_buckets.get(client_ip, []) if ts > cutoff]
+            _lan_auth_fail_buckets[client_ip] = recent_fails
+            if len(recent_fails) >= _LAN_PIN_MAX_FAILS:
+                retry_after = max(1, int(math.ceil(_LAN_PIN_WINDOW_SEC - (now - recent_fails[0]))))
+                self.send_json({
+                    "error": f"Çok fazla hatalı deneme. {retry_after} saniye sonra tekrar deneyin.",
+                    "status": 429,
+                    "errorCode": "LAN_PIN_LOCKED",
+                    "retryAfter": retry_after,
+                }, status=429)
+                return
+        try:
+            payload = self._read_json_body(max_bytes=4096)
+        except ValueError as exc:
+            self.send_error_response(400, str(exc))
+            return
+        raw_pin = payload.get("pin")
+        if not isinstance(raw_pin, str) or not raw_pin.strip() or len(raw_pin) > 64 or any(ch in raw_pin for ch in ("\r", "\n", "\x00")):
+            self.send_error_response(400, "Geçerli bir şifre (PIN) girin")
+            return
+        if verify_lan_pin(raw_pin):
+            with _lan_auth_fail_lock:
+                _lan_auth_fail_buckets.pop(client_ip, None)
+            sess_tok = create_lan_session_token()
+            extra_hdrs = []
+            if sess_tok:
+                extra_hdrs.append((
+                    "Set-Cookie",
+                    f"{_LAN_SESSION_COOKIE_NAME}={sess_tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age={30 * 24 * 3600}",
+                ))
+            self.send_json({"status": "ok", "pinEnabled": True, "authenticated": True}, extra_headers=extra_hdrs)
+            return
+        with _lan_auth_fail_lock:
+            fails = [ts for ts in _lan_auth_fail_buckets.get(client_ip, []) if ts > cutoff]
+            fails.append(now)
+            _lan_auth_fail_buckets[client_ip] = fails
+            remaining = max(0, _LAN_PIN_MAX_FAILS - len(fails))
+        self.send_json({
+            "error": "Şifre (PIN) hatalı",
+            "status": 401,
+            "errorCode": "LAN_PIN_INVALID",
+            "remainingAttempts": remaining,
+        }, status=401)
+
+    def handle_lan_auth_logout(self) -> None:
+        self.send_json(
+            {"status": "ok", "authenticated": False},
+            extra_headers=[(
+                "Set-Cookie",
+                f"{_LAN_SESSION_COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0",
+            )],
+        )
+
+    def handle_lan_auth_config(self) -> None:
+        if not self._is_localhost_client():
+            self.send_error_response(403, "Access Denied: LAN PIN settings are restricted to localhost")
+            return
+        if get_active_env_lan_pin():
+            self.send_json({
+                "error": "LAN PIN şu an ALCHEIRE_LAN_PIN ortam değişkeni ile yönetiliyor",
+                "status": 409,
+                "errorCode": "LAN_PIN_ENV_MANAGED",
+            }, status=409)
+            return
+        try:
+            payload = self._read_json_body(max_bytes=4096)
+            action = str(payload.get("action") or "set").strip().lower()
+            if action == "clear":
+                st = clear_lan_auth_pin()
+            elif action == "set":
+                st = save_lan_auth_pin(payload.get("pin"))
+            else:
+                raise ValueError("Geçersiz işlem (set veya clear olmalı)")
+            with _lan_auth_fail_lock:
+                _lan_auth_fail_buckets.clear()
+            st["status"] = "ok"
+            st["isLocalhost"] = True
+            st["authenticated"] = True
+            self.send_json(st)
+        except ValueError as exc:
+            self.send_error_response(400, str(exc))
+        except Exception:
+            logger.exception("LAN PIN config save failed")
+            self.send_error_response(500, "Failed to update LAN PIN settings")
 
     def handle_network_info(self) -> None:
         self.send_json(self._build_network_info())
@@ -1559,7 +1827,9 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             ep_num = 1
         try:
             ep_len = float(query.get("length", ["0"])[0] or query.get("duration", ["0"])[0] or 0)
-        except ValueError:
+            if not math.isfinite(ep_len) or ep_len < 0:
+                ep_len = 0.0
+        except (TypeError, ValueError):
             ep_len = 0.0
         if not anime_id:
             self.send_error_response(400, "animeId gerekli")
@@ -1681,11 +1951,11 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                                 continue
                             if entry.is_dir(follow_symlinks=False):
                                 real_sub = os.path.realpath(entry.path)
-                                if real_sub.startswith(boundary_root + os.sep):
+                                if is_path_within(real_sub, boundary_root, allow_equal=False):
                                     stack.append(real_sub)
                             elif entry.is_file(follow_symlinks=False):
                                 real_file = os.path.realpath(entry.path)
-                                if not real_file.startswith(boundary_root + os.sep):
+                                if not is_path_within(real_file, boundary_root, allow_equal=False):
                                     continue
                                 try:
                                     total_bytes += int(entry.stat(follow_symlinks=False).st_size)
@@ -1704,7 +1974,11 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
         is_localhost = self._is_localhost_client()
         real_root = os.path.realpath(self.library_root)
         lib_cache_ts = getattr(self.library_service, "_cache_time", 0)
-        cache_key = (real_root, lib_cache_ts)
+        try:
+            us_mtime = os.path.getmtime(resolve_runtime_path("USER_STATE_PATH"))
+        except OSError:
+            us_mtime = 0.0
+        cache_key = (real_root, lib_cache_ts, us_mtime)
         now = time.monotonic()
 
         srv_lock = getattr(self.server, "_storage_stats_lock", None)
@@ -1769,11 +2043,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                 fpath = os.path.join(real_root, folder_name)
                 if not os.path.islink(fpath):
                     real_fpath = os.path.realpath(fpath)
-                    if (
-                        real_fpath != real_root
-                        and real_fpath.startswith(real_root + os.sep)
-                        and os.path.isdir(real_fpath)
-                    ):
+                    if is_path_within(real_fpath, real_root, allow_equal=False) and os.path.isdir(real_fpath):
                         folder_bytes, video_count = self._scan_dir_stats_safe(real_fpath, real_root)
 
             if folder_bytes == 0 and available_eps:
@@ -1900,10 +2170,15 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
         )
         try:
             creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+            picker_env = dict(os.environ)
+            picker_env["PYTHONUTF8"] = "1"
             res = subprocess.run(
                 [sys.executable, "-B", "-c", picker_code],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=picker_env,
                 timeout=120,
                 creationflags=creation_flags,
             )
@@ -1948,6 +2223,9 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             self.send_error_response(500, "Shutdown failed")
 
     def handle_server_heartbeat(self) -> None:
+        if not self._is_localhost_client():
+            self.send_error_response(403, "Access Denied: Heartbeat is restricted to localhost")
+            return
         try:
             payload = self._read_json_body(max_bytes=16 * 1024, allow_plain_text=True)
             client_id = str(payload.get("clientId") or "").strip()[:80]
@@ -1965,8 +2243,11 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             self.send_error_response(500, "Heartbeat error")
 
     def handle_server_auto_stop_get(self) -> None:
+        if not self._is_localhost_client():
+            self.send_error_response(403, "Access Denied: Auto-stop setting is restricted to localhost")
+            return
         enabled = bool(getattr(self.server, "auto_stop_enabled", False))
-        self.send_json({"status": "ok", "enabled": enabled, "isLocalhost": self._is_localhost_client()})
+        self.send_json({"status": "ok", "enabled": enabled, "isLocalhost": True})
 
     def handle_server_auto_stop_post(self) -> None:
         if not self._is_localhost_client():
@@ -2180,7 +2461,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             season_num = int(payload.get("seasonNumber") or 1)
             if not anime_id:
                 raise ValueError("animeId gerekli")
-        except ValueError as exc:
+        except (ValueError, TypeError) as exc:
             self.send_error_response(400, str(exc))
             return
         try:
@@ -2214,7 +2495,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             message = str(payload.get("message") or "").strip()
             image_data = str(payload.get("imageData") or "").strip()
             history = payload.get("history") if isinstance(payload.get("history"), list) else []
-        except ValueError as exc:
+        except (ValueError, TypeError) as exc:
             self.send_error_response(400, str(exc))
             return
         try:
@@ -2413,7 +2694,14 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
     def handle_screenshots_get(self, query: Dict[str, List[str]]) -> None:
         try:
             anime_id = str(query.get("animeId", [""])[0] or "").strip()
-            shots_dir, index_path = self._screenshots_dir_and_index()
+            shots_dir = os.path.realpath(os.path.join(self.library_root, "Ekran Görüntüleri"))
+            index_path = os.path.join(shots_dir, "screenshots_index.json")
+            if not os.path.isdir(shots_dir):
+                resp_empty: Dict[str, Any] = {"status": "ok", "totalCount": 0, "items": []}
+                if self._is_localhost_client():
+                    resp_empty["folder"] = shots_dir
+                self.send_json(resp_empty)
+                return
             with _screenshots_lock:
                 all_items = self._reconcile_screenshots_locked(shots_dir, index_path)
             filtered = [x for x in all_items if x.get("animeId") == anime_id] if anime_id else all_items
@@ -2444,7 +2732,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             self.send_error_response(404, "Screenshot file not found")
             return
         fpath = os.path.realpath(os.path.join(shots_dir, safe_name))
-        if not fpath.startswith(shots_dir + os.sep) or not os.path.isfile(fpath):
+        if not is_path_within(fpath, shots_dir, allow_equal=False) or not os.path.isfile(fpath):
             self.send_error_response(404, "Screenshot file not found")
             return
         mime = MIME_MAP.get(ext, "image/png")
@@ -2465,6 +2753,8 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             pass
 
     def handle_screenshots_post(self) -> None:
+        if not self._require_localhost_or_lan_pin():
+            return
         if not self._check_rate_limit("screenshots", 30, 60.0):
             self.send_error_response(429, "Rate limit exceeded. Please try again later.")
             return
@@ -2474,8 +2764,6 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
             shots_dir, index_path = self._screenshots_dir_and_index()
 
             if action == "save":
-                if not self._require_localhost_or_lan_pin():
-                    return
                 raw_data = str(payload.get("imageData") or "").strip()
                 m = re.match(r"^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=\s]+)$", raw_data)
                 if not m:
@@ -2485,17 +2773,12 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                 if len(img_bytes) > 12 * 1024 * 1024:
                     self.send_error_response(400, "Görsel imzası geçersiz veya dosya boyutu çok büyük (>12 MB)")
                     return
-                if img_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
-                    img_ext = "png"
-                elif img_bytes.startswith(b"\xff\xd8\xff"):
-                    img_ext = "jpg"
-                elif img_bytes[:4] == b"RIFF" and img_bytes[8:12] == b"WEBP":
-                    img_ext = "webp"
-                else:
+                img_ext = _detect_image_ext(img_bytes)
+                if not img_ext:
                     self.send_error_response(400, "Görsel imzası geçersiz veya dosya boyutu çok büyük (>12 MB)")
                     return
 
-                anime_slug = re.sub(r"[^a-z0-9_-]", "_", str(payload.get("animeId") or "anime").lower()).strip("_") or "anime"
+                anime_slug = (re.sub(r"[^a-z0-9_-]", "_", str(payload.get("animeId") or "anime").lower()).strip("_") or "anime")[:48]
                 ep_num = max(1, int(payload.get("episodeNumber") or 1))
                 season_num = max(1, int(payload.get("seasonNumber") or 1))
                 ts_sec = max(0, int(payload.get("timestamp") or 0))
@@ -2503,7 +2786,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                 stamp_ms = int(time.time() * 1000)
                 fname = sanitize_filename(f"{anime_slug}-ep{ep_num:02d}-{mm:02d}m{ss:02d}s-{stamp_ms}.{img_ext}")
                 target_path = os.path.realpath(os.path.join(shots_dir, fname))
-                if not fname or not target_path.startswith(shots_dir + os.sep):
+                if not fname or not is_path_within(target_path, shots_dir, allow_equal=False):
                     self.send_error_response(403, "Geçersiz ekran görüntüsü dosya yolu")
                     return
 
@@ -2511,9 +2794,9 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                     "id": f"shot_{stamp_ms}_{threading.get_ident() % 1000}",
                     "filename": fname,
                     "imageUrl": f"/api/screenshots/file/{urllib.parse.quote(fname)}",
-                    "animeId": str(payload.get("animeId") or anime_slug),
+                    "animeId": str(payload.get("animeId") or anime_slug)[:96],
                     "animeTitle": str(payload.get("animeTitle") or anime_slug)[:140],
-                    "episodeId": str(payload.get("episodeId") or f"{anime_slug}-s{season_num:02d}e{ep_num:02d}"),
+                    "episodeId": str(payload.get("episodeId") or f"{anime_slug}-s{season_num:02d}e{ep_num:02d}")[:96],
                     "episodeNumber": ep_num,
                     "seasonNumber": season_num,
                     "timestamp": ts_sec,
@@ -2603,7 +2886,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                         self.send_error_response(404, "Ekran görüntüsü bulunamadı")
                         return
                     target_path = os.path.realpath(os.path.join(shots_dir, sanitize_filename(victim["filename"])))
-                    if target_path.startswith(shots_dir + os.sep) and os.path.isfile(target_path):
+                    if is_path_within(target_path, shots_dir, allow_equal=False) and os.path.isfile(target_path):
                         try:
                             os.remove(target_path)
                         except OSError:
@@ -2614,7 +2897,7 @@ class StreamingRequestHandler(StreamingMixin, BaseHTTPRequestHandler):
                 return
 
             self.send_error_response(400, f"Bilinmeyen işlem: {action}")
-        except ValueError as exc:
+        except (ValueError, TypeError) as exc:
             self.send_error_response(400, str(exc))
         except Exception:
             logger.exception("Screenshot operation failed")
@@ -2722,6 +3005,9 @@ def run_server(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT,
 
     for attempt in range(max_port_attempts):
         current_port = target_port + attempt
+        if current_port > 65535:
+            sys.stderr.write(f"[FATAL] Geçersiz port aralığı: {current_port} > 65535\n")
+            sys.exit(1)
         try:
             server = CustomThreadingHTTPServer(
                 (host, current_port),
@@ -2734,7 +3020,8 @@ def run_server(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT,
             lan_ip = get_local_lan_ip()
             print(f"[✔] Alcheire Sunucusu başarıyla başlatıldı!")
             print(f"    Yerel URL: http://127.0.0.1:{current_port}")
-            print(f"    LAN URL (Telefon/Tablet): http://{lan_ip}:{current_port}")
+            if host in ("0.0.0.0", "::", ""):
+                print(f"    LAN URL (Telefon/Tablet): http://{lan_ip}:{current_port}")
             print(f"    Dinlenen Arayüz: {host}:{current_port} (ThreadingHTTPServer aktif)")
             print(f"    Kütüphane: {library_root}")
             print(f"    Durdurmak için: Ctrl+C")

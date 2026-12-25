@@ -252,7 +252,8 @@
       #subtitlePopover,
       #capturePopover,
       #toolsPopover,
-      #playerSettingsPopover {
+      #playerSettingsPopover,
+      #playerBarOverflowPopover {
         max-height: calc(100vh - 5.5rem) !important;
       }
       #playerControls {
@@ -267,16 +268,57 @@
     #playerContainer.ash-force-landscape #toolsPopover,
     #playerContainer.ash-force-landscape-reverse #toolsPopover,
     #playerContainer.ash-force-landscape #playerSettingsPopover,
-    #playerContainer.ash-force-landscape-reverse #playerSettingsPopover {
+    #playerContainer.ash-force-landscape-reverse #playerSettingsPopover,
+    #playerContainer.ash-force-landscape #playerBarOverflowPopover,
+    #playerContainer.ash-force-landscape-reverse #playerBarOverflowPopover {
       max-height: calc(100vw - 5rem) !important;
     }
-    .ash-bar-item-hidden {
+    /* Mobile top-layer portal backdrop & fixed bottom-sheet positioning (escapes container-type & isolation) */
+    #playerPopoverBackdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 88;
+      background: rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(2px);
+    }
+    .ash-popover-portaled {
+      position: fixed !important;
+      left: 0.75rem !important;
+      right: 0.75rem !important;
+      bottom: max(4.75rem, calc(env(safe-area-inset-bottom, 0px) + 4.25rem)) !important;
+      top: auto !important;
+      width: auto !important;
+      max-width: calc(100vw - 1.5rem) !important;
+      max-height: min(72dvh, calc(100dvh - 6.5rem)) !important;
+      z-index: 95 !important;
+      margin: 0 !important;
+    }
+    .ash-bar-item-hidden,
+    .ash-bar-overflowed {
       display: none !important;
     }
     /* Size-aware player control bar layout based on player width (not viewport width) */
     #playerControls {
       container-name: ashcontrols;
       container-type: inline-size;
+    }
+    #playerControlsRow {
+      flex-wrap: nowrap;
+      min-width: 0;
+      gap: 0.25rem;
+    }
+    #playerControlsLeftGroup,
+    #playerControlsRightGroup {
+      width: auto;
+      min-width: 0;
+      flex-shrink: 0;
+    }
+    #playerControlsLeftGroup {
+      justify-content: flex-start;
+    }
+    #playerControlsRightGroup {
+      margin-inline-start: auto;
+      justify-content: flex-end;
     }
     .ash-ctrl-wide-label {
       display: none;
@@ -286,31 +328,64 @@
     }
     @container ashcontrols (min-width: 680px) {
       #playerControlsRow {
-        flex-wrap: nowrap;
         gap: 0.35rem;
-      }
-      #playerControlsLeftGroup,
-      #playerControlsRightGroup {
-        width: auto;
-        flex-shrink: 0;
-      }
-      #playerControlsRightGroup {
-        margin-inline-start: auto;
-        justify-content: flex-end;
       }
     }
     @container ashcontrols (min-width: 840px) {
-      #volumeSlider {
+      #playerControls:not(.ash-bar-compact) #volumeSlider {
         display: inline-block;
         width: 3.5rem;
       }
     }
     @container ashcontrols (min-width: 1060px) {
-      .ash-ctrl-wide-label {
+      #playerControls:not(.ash-bar-compact) .ash-ctrl-wide-label {
         display: inline;
       }
-      #volumeSlider {
+      #playerControls:not(.ash-bar-compact) #volumeSlider {
         width: 4rem;
+      }
+    }
+    /* Compact mode triggered automatically before overflowing buttons on desktop */
+    #playerControls.ash-bar-compact #playerControlsRow {
+      gap: 0.15rem;
+    }
+    #playerControls.ash-bar-compact #playerControlsLeftGroup,
+    #playerControls.ash-bar-compact #playerControlsRightGroup {
+      gap: 0.125rem;
+    }
+    #playerControls.ash-bar-compact button {
+      padding-left: 0.25rem;
+      padding-right: 0.25rem;
+    }
+    #playerControls.ash-bar-compact .ash-ctrl-wide-label,
+    #playerControls.ash-bar-compact #volumeSlider {
+      display: none !important;
+    }
+    /* Strict compact mobile primary bar (< 640px): Play, -10/+10, Time, Settings, Overflow, Fullscreen */
+    @media (max-width: 639px) {
+      #playerControls #prevEpBtn,
+      #playerControls #nextEpBtn,
+      #playerControls #muteBtn,
+      #playerControls #volumeSlider,
+      #playerControls #skipOpeningBtn,
+      #playerControls #speedSelectWrap,
+      #playerControls #subtitleMenuWrap,
+      #playerControls #captureMenuWrap,
+      #playerControls #toolsMenuWrap,
+      #playerControls #screenLockBtn,
+      #playerControls #rotateScreenBtn,
+      #playerControls #theaterBtn {
+        display: none !important;
+      }
+      #playerControls {
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+        padding-top: 0.35rem;
+        padding-bottom: 0.35rem;
+      }
+      #playerControls #timeDisplay {
+        font-size: 10px;
+        margin-left: 0.25rem;
       }
     }
     /* Sinematik Player Container & Playlist Polish */
@@ -319,6 +394,9 @@
       background-color: #000000;
       border: none;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.07);
+    }
+    #playerContainer.ash-popover-open {
+      z-index: 45;
     }
     #playerContainer:fullscreen,
     #playerContainer:-webkit-full-screen {

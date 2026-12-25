@@ -1,6 +1,7 @@
 # Runtime state, secrets & caches
 ai_config.json
 anilist_config.json
+lan_auth.json
 user_state.json
 custom_metadata.json
 enriched_cache.json

@@ -3,6 +3,7 @@
 import os
 import re
 import sys
+import time
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -96,8 +97,9 @@ class TestUserExtrasPersistence(unittest.TestCase):
     def test_language_and_auto_stop_persistence_and_localhost_guard(self):
         with patch.object(server, "USER_STATE_PATH", self._state_path), patch.object(cfg, "USER_STATE_PATH", self._state_path):
             # Non-localhost cannot enable autoStopOnBrowserClose
+            now_ms = int(time.time() * 1000)
             cfg.save_user_state_patch(
-                {"userExtras": {"language": "de", "autoStopOnBrowserClose": True}},
+                {"userExtras": {"language": "de", "autoStopOnBrowserClose": True, "updatedAt": now_ms}},
                 is_localhost=False,
             )
             loaded = cfg.load_user_state()["userExtras"]
@@ -115,7 +117,7 @@ class TestUserExtrasPersistence(unittest.TestCase):
 
             # Non-localhost cannot flip autoStopOnBrowserClose back to False; invalid lang sanitizes to ""
             cfg.save_user_state_patch(
-                {"userExtras": {"language": "fr", "autoStopOnBrowserClose": False}},
+                {"userExtras": {"language": "fr", "autoStopOnBrowserClose": False, "updatedAt": now_ms + 1000}},
                 is_localhost=False,
             )
             loaded_after = cfg.load_user_state()["userExtras"]

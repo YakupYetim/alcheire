@@ -106,7 +106,7 @@
           }
           if (synEl) synEl.textContent = getLocalizedSynopsis(data.anime) || t('series.no_synopsis');
           if (genreBox && Array.isArray(data.anime.genres)) {
-            genreBox.innerHTML = data.anime.genres.map(g => `<span class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 text-[10px]">${escapeHtmlStr(g)}</span>`).join('');
+            genreBox.innerHTML = data.anime.genres.map(g => `<span class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 text-[10px]">${escapeHtmlStr(typeof translateGenreLabel === 'function' ? translateGenreLabel(g) : g)}</span>`).join('');
           }
           renderEpisodePlaylist();
         }
@@ -205,8 +205,8 @@
       document.querySelectorAll('#anilistModalTabs .al-tab-btn').forEach(btn => {
         const isAct = btn.getAttribute('data-al-tab') === valid;
         btn.className = isAct
-          ? 'al-tab-btn min-h-[34px] px-2.5 py-1.5 rounded-lg font-semibold bg-accent text-zinc-950 inline-flex items-center justify-center gap-1.5 transition'
-          : 'al-tab-btn min-h-[34px] px-2.5 py-1.5 rounded-lg font-medium text-zinc-400 hover:text-white hover:bg-zinc-800/60 inline-flex items-center justify-center gap-1.5 transition';
+          ? 'al-tab-btn min-h-[34px] px-1.5 sm:px-2.5 py-1.5 rounded-lg font-semibold bg-accent text-zinc-950 inline-flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 leading-tight text-center transition'
+          : 'al-tab-btn min-h-[34px] px-1.5 sm:px-2.5 py-1.5 rounded-lg font-medium text-zinc-400 hover:text-white hover:bg-zinc-800/60 inline-flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 leading-tight text-center transition';
       });
       document.querySelectorAll('#anilistModal .al-tab-pane').forEach(pane => pane.classList.add('hidden'));
       const activePane = document.getElementById('anilistTabPane_' + valid);
@@ -568,8 +568,15 @@
         const avUrl = sanitizeHttpOrLocalUrl(prof.avatar || '', '');
         if (avUrl) {
           const initialChar = String(prof.name || 'A').slice(0, 1).toUpperCase();
-          avatarWrap.innerHTML = `<img src="${escapeHtmlStr(avUrl)}" alt="${escapeHtmlStr(prof.name || '')}" data-fallback-initial="${escapeHtmlStr(initialChar)}" class="w-full h-full object-cover" onerror="this.onerror=null;this.parentElement.textContent=this.dataset.fallbackInitial||'A'">`;
+          avatarWrap.classList.add('ash-img-shimmer');
+          avatarWrap.innerHTML = `<img src="${escapeHtmlStr(avUrl)}" alt="${escapeHtmlStr(prof.name || '')}" data-fallback-initial="${escapeHtmlStr(initialChar)}" class="w-full h-full object-cover opacity-0 transition-opacity duration-200" onload="this.classList.remove('opacity-0');if(this.parentElement)this.parentElement.classList.remove('ash-img-shimmer');" onerror="this.onerror=null;if(this.parentElement){this.parentElement.classList.remove('ash-img-shimmer');this.parentElement.textContent=this.dataset.fallbackInitial||'A';}">`;
+          const avImg = avatarWrap.querySelector('img');
+          if (avImg && avImg.complete && avImg.naturalWidth > 0) {
+            avImg.classList.remove('opacity-0');
+            avatarWrap.classList.remove('ash-img-shimmer');
+          }
         } else {
+          avatarWrap.classList.remove('ash-img-shimmer');
           avatarWrap.textContent = String(prof.name || 'A').slice(0, 1).toUpperCase();
         }
       }
@@ -661,8 +668,8 @@
           : `<button type="button" data-al-query="${escapeHtmlStr(searchQuery)}" onclick="openAniListSearch(this.dataset.alQuery)" class="px-2.5 py-1 rounded-lg ash-btn-secondary text-[10px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0">${renderIcon('external', 'w-3 h-3')} ${escapeHtmlStr(t('anilist.search_anilist_btn'))}</button>`;
         return `
           <div class="rounded-xl bg-zinc-900/80 border border-zinc-800 p-2.5 flex items-center gap-2.5">
-            <div class="w-11 h-16 rounded-lg bg-zinc-950 border border-zinc-800 overflow-hidden shrink-0">
-              ${cov ? `<img src="${escapeHtmlStr(cov)}" alt="${escapeHtmlStr(it.title)}" loading="lazy" class="w-full h-full object-cover" onerror="this.onerror=null;this.style.visibility='hidden'">` : ''}
+            <div class="w-11 h-16 rounded-lg bg-zinc-950 border border-zinc-800 overflow-hidden shrink-0 ${cov ? 'ash-img-shimmer' : ''}">
+              ${cov ? `<img src="${escapeHtmlStr(cov)}" alt="${escapeHtmlStr(it.title)}" loading="lazy" class="w-full h-full object-cover opacity-0 transition-opacity duration-200" onload="this.classList.remove('opacity-0');if(this.parentElement)this.parentElement.classList.remove('ash-img-shimmer');" onerror="this.onerror=null;if(this.parentElement)this.parentElement.classList.remove('ash-img-shimmer');this.style.visibility='hidden'">` : ''}
             </div>
             <div class="min-w-0 flex-1 space-y-1">
               <div class="flex items-center gap-1.5 min-w-0">
@@ -916,8 +923,8 @@
         <div class="rounded-xl ${isBehindCard ? 'bg-amber-950/15 border-amber-900/50' : 'bg-zinc-900/80 border-zinc-800'} border p-2.5 flex items-center justify-between gap-3">
           <div class="flex items-center gap-2.5 min-w-0 flex-1">
             ${checkboxHtml}
-            <div class="w-9 h-12 rounded-md bg-zinc-950 border border-zinc-800 overflow-hidden shrink-0">
-              ${cov ? `<img src="${escapeHtmlStr(cov)}" alt="" loading="lazy" class="w-full h-full object-cover" onerror="this.onerror=null;this.style.visibility='hidden'">` : ''}
+            <div class="w-9 h-12 rounded-md bg-zinc-950 border border-zinc-800 overflow-hidden shrink-0 ${cov ? 'ash-img-shimmer' : ''}">
+              ${cov ? `<img src="${escapeHtmlStr(cov)}" alt="" loading="lazy" class="w-full h-full object-cover opacity-0 transition-opacity duration-200" onload="this.classList.remove('opacity-0');if(this.parentElement)this.parentElement.classList.remove('ash-img-shimmer');" onerror="this.onerror=null;if(this.parentElement)this.parentElement.classList.remove('ash-img-shimmer');this.style.visibility='hidden'">` : ''}
             </div>
             <div class="min-w-0 flex-1 space-y-1">
               <div class="flex flex-wrap items-center gap-1.5">

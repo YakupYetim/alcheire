@@ -296,7 +296,7 @@
       const genresContainer = document.getElementById('watchAnimeGenres');
       if (genresContainer) {
         genresContainer.innerHTML = (currentAnime.genres || []).map(g => `
-        <span class="text-[11px] px-2.5 py-1 rounded bg-zinc-800 text-zinc-300 border border-zinc-700/50">${escapeHtmlStr(g)}</span>
+        <span class="text-[11px] px-2.5 py-1 rounded bg-zinc-800 text-zinc-300 border border-zinc-700/50">${escapeHtmlStr(typeof translateGenreLabel === 'function' ? translateGenreLabel(g) : g)}</span>
       `).join('');
       }
 
@@ -777,8 +777,6 @@
         if (typeof _activePlaybackSession !== 'undefined' && _activePlaybackSession) {
           _activePlaybackSession.loading = false;
         }
-        const loadingEl = document.getElementById('playerLoadingOverlay');
-        if (loadingEl) loadingEl.classList.add('hidden');
         if (!hasSrc) return;
         const err = video.error;
         const code = err ? err.code : 0;
@@ -932,7 +930,10 @@
       if (typeof applyLoadedPlayerComfortSettings === 'function') applyLoadedPlayerComfortSettings();
       if (typeof ResizeObserver === 'function' && !window.__ashPlayerOverlayRO) {
         try {
-          const ro = new ResizeObserver(() => syncPlayerOverlaySafeArea());
+          const ro = new ResizeObserver(() => {
+            syncPlayerOverlaySafeArea();
+            if (typeof syncPlayerControlBarLayout === 'function') syncPlayerControlBarLayout();
+          });
           const pc = document.getElementById('playerContainer');
           const pctrl = document.getElementById('playerControls');
           if (pc) ro.observe(pc);
@@ -942,25 +943,45 @@
       }
       if (!window.__ashPlayerResizeBound) {
         window.__ashPlayerResizeBound = true;
-        window.addEventListener('resize', syncPlayerOverlaySafeArea, { passive: true });
-        window.addEventListener('orientationchange', () => {
-          setTimeout(syncPlayerOverlaySafeArea, 120);
+        window.addEventListener('resize', () => {
+          syncPlayerOverlaySafeArea();
+          if (typeof syncPlayerControlBarLayout === 'function') syncPlayerControlBarLayout();
+          if (typeof _syncOpenPlayerPopoverPortal === 'function') _syncOpenPlayerPopoverPortal();
         }, { passive: true });
+        window.addEventListener('orientationchange', () => {
+          setTimeout(() => {
+            syncPlayerOverlaySafeArea();
+            if (typeof syncPlayerControlBarLayout === 'function') syncPlayerControlBarLayout();
+            if (typeof _syncOpenPlayerPopoverPortal === 'function') _syncOpenPlayerPopoverPortal();
+          }, 120);
+        }, { passive: true });
+        document.addEventListener('fullscreenchange', () => {
+          setTimeout(() => {
+            syncPlayerOverlaySafeArea();
+            if (typeof syncPlayerControlBarLayout === 'function') syncPlayerControlBarLayout();
+            if (typeof _syncOpenPlayerPopoverPortal === 'function') _syncOpenPlayerPopoverPortal();
+          }, 60);
+        });
       }
       syncPlayerOverlaySafeArea();
+      if (typeof syncPlayerControlBarLayout === 'function') syncPlayerControlBarLayout();
       document.addEventListener('click', (e) => {
-        const wrap = document.getElementById('subtitleMenuWrap');
-        if (wrap && !wrap.contains(e.target)) {
-          closeSubtitlePopover();
-        }
-        const toolsWrap = document.getElementById('toolsMenuWrap');
-        if (toolsWrap && !toolsWrap.contains(e.target)) {
-          if (typeof closeToolsPopover === 'function') closeToolsPopover();
-        }
-        const psetWrap = document.getElementById('playerSettingsWrap');
-        if (psetWrap && !psetWrap.contains(e.target)) {
-          if (typeof closePlayerSettingsPopover === 'function') closePlayerSettingsPopover();
-        }
+        const pairs = [
+          ['subtitleMenuWrap', 'subtitlePopover', () => closeSubtitlePopover()],
+          ['captureMenuWrap', 'capturePopover', () => { if (typeof closeCapturePopover === 'function') closeCapturePopover(); }],
+          ['toolsMenuWrap', 'toolsPopover', () => { if (typeof closeToolsPopover === 'function') closeToolsPopover(); }],
+          ['playerSettingsWrap', 'playerSettingsPopover', () => { if (typeof closePlayerSettingsPopover === 'function') closePlayerSettingsPopover(); }],
+          ['playerBarOverflowWrap', 'playerBarOverflowPopover', () => { if (typeof closePlayerBarOverflowPopover === 'function') closePlayerBarOverflowPopover(); }]
+        ];
+        pairs.forEach(([wrapId, popId, closeFn]) => {
+          const wrap = document.getElementById(wrapId);
+          const pop = document.getElementById(popId);
+          const insideWrap = wrap && wrap.contains(e.target);
+          const insidePop = pop && pop.contains(e.target);
+          if (!insideWrap && !insidePop) {
+            closeFn();
+          }
+        });
       });
       if (typeof initScrubMarkerHoverPreview === 'function') initScrubMarkerHoverPreview();
       if (typeof initPlayerDoubleTapAndDblClick === 'function') initPlayerDoubleTapAndDblClick();
@@ -1214,9 +1235,115 @@
       );
     }
 
+    const _PLAYER_POPOVER_IDS = ['toolsPopover', 'subtitlePopover', 'capturePopover', 'playerSettingsPopover', 'playerBarOverflowPopover'];
+    const _playerPopoverHomeMap = new Map();
+
+    function _shouldUseMobilePopoverPortal() {
+      const w = (typeof window !== 'undefined' && Number.isFinite(Number(window.innerWidth))) ? Number(window.innerWidth) : 1024;
+      if (w >= 640) return false;
+      const container = document.getElementById('playerContainer');
+      if (container && (container.classList.contains('ash-force-landscape') || container.classList.contains('ash-force-landscape-reverse'))) {
+        return false;
+      }
+      return true;
+    }
+
+    function _ensurePlayerPopoverBackdrop(host) {
+      let bd = document.getElementById('playerPopoverBackdrop');
+      if (!bd) {
+        bd = document.createElement('div');
+        bd.id = 'playerPopoverBackdrop';
+        bd.setAttribute('aria-hidden', 'true');
+        bd.onclick = (ev) => {
+          if (ev) ev.stopPropagation();
+          closeAllPlayerPopovers();
+        };
+      }
+      if (host && bd.parentNode !== host) {
+        host.appendChild(bd);
+      }
+      return bd;
+    }
+
+    function _removePlayerPopoverBackdrop() {
+      const bd = document.getElementById('playerPopoverBackdrop');
+      if (bd && bd.parentNode) bd.parentNode.removeChild(bd);
+    }
+
+    function _mountPlayerPopover(popId) {
+      const pop = document.getElementById(popId);
+      if (!pop) return;
+      if (!_playerPopoverHomeMap.has(popId) && pop.parentNode) {
+        _playerPopoverHomeMap.set(popId, { parent: pop.parentNode, nextSibling: pop.nextSibling });
+      }
+      pop.classList.remove('hidden');
+      const container = document.getElementById('playerContainer');
+      if (container) container.classList.add('ash-popover-open');
+      if (_shouldUseMobilePopoverPortal()) {
+        const host = (typeof _getFullscreenElement === 'function' ? _getFullscreenElement() : null) || document.body;
+        if (host) {
+          _ensurePlayerPopoverBackdrop(host);
+          pop.style.maxHeight = '';
+          pop.classList.add('ash-popover-portaled');
+          if (pop.parentNode !== host) host.appendChild(pop);
+        }
+      } else {
+        const home = _playerPopoverHomeMap.get(popId);
+        pop.classList.remove('ash-popover-portaled');
+        if (home && home.parent && pop.parentNode !== home.parent) {
+          if (home.nextSibling && home.nextSibling.parentNode === home.parent) {
+            home.parent.insertBefore(pop, home.nextSibling);
+          } else {
+            home.parent.appendChild(pop);
+          }
+        }
+        _removePlayerPopoverBackdrop();
+      }
+    }
+
+    function _unmountPlayerPopover(popId) {
+      const pop = document.getElementById(popId);
+      if (pop) {
+        pop.classList.add('hidden');
+        pop.classList.remove('ash-popover-portaled');
+        const home = _playerPopoverHomeMap.get(popId);
+        if (home && home.parent && pop.parentNode !== home.parent) {
+          if (home.nextSibling && home.nextSibling.parentNode === home.parent) {
+            home.parent.insertBefore(pop, home.nextSibling);
+          } else {
+            home.parent.appendChild(pop);
+          }
+        }
+      }
+      if (!isAnyPlayerPopoverOpen()) {
+        _removePlayerPopoverBackdrop();
+        const container = document.getElementById('playerContainer');
+        if (container) container.classList.remove('ash-popover-open');
+      }
+    }
+
+    function _syncOpenPlayerPopoverPortal() {
+      _PLAYER_POPOVER_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) {
+          _mountPlayerPopover(id);
+          if (id === 'toolsPopover' && !_shouldUseMobilePopoverPortal() && typeof positionToolsPopover === 'function') {
+            positionToolsPopover();
+          }
+        }
+      });
+    }
+
+    function closeAllPlayerPopovers() {
+      if (typeof closeSubtitlePopover === 'function') closeSubtitlePopover();
+      if (typeof closeCapturePopover === 'function') closeCapturePopover();
+      if (typeof closeToolsPopover === 'function') closeToolsPopover();
+      if (typeof closePlayerSettingsPopover === 'function') closePlayerSettingsPopover();
+      if (typeof closePlayerBarOverflowPopover === 'function') closePlayerBarOverflowPopover();
+    }
+
     function isAnyPlayerPopoverOpen() {
-      const ids = ['toolsPopover', 'subtitlePopover', 'capturePopover', 'playerSettingsPopover'];
-      return ids.some(id => {
+      return _PLAYER_POPOVER_IDS.some(id => {
         const el = document.getElementById(id);
         return Boolean(el && !el.classList.contains('hidden'));
       });
@@ -1264,10 +1391,7 @@
         container.classList.remove('ash-controls-visible');
       }
       syncPlayerOverlaySafeArea();
-      if (typeof closeSubtitlePopover === 'function') closeSubtitlePopover();
-      if (typeof closeCapturePopover === 'function') closeCapturePopover();
-      if (typeof closeToolsPopover === 'function') closeToolsPopover();
-      if (typeof closePlayerSettingsPopover === 'function') closePlayerSettingsPopover();
+      closeAllPlayerPopovers();
     }
 
     function handleCenterPlayButtonClick(event) {
@@ -1790,15 +1914,16 @@
       if (typeof closeCapturePopover === 'function') closeCapturePopover();
       if (typeof closeToolsPopover === 'function') closeToolsPopover();
       if (typeof closePlayerSettingsPopover === 'function') closePlayerSettingsPopover();
+      if (typeof closePlayerBarOverflowPopover === 'function') closePlayerBarOverflowPopover();
       const pop = document.getElementById('subtitlePopover');
       if (!pop) return;
       const isHidden = pop.classList.contains('hidden');
       if (isHidden) {
         renderSubtitlePopover();
-        pop.classList.remove('hidden');
+        _mountPlayerPopover('subtitlePopover');
         if (typeof wakePlayerControls === 'function') wakePlayerControls();
       } else {
-        pop.classList.add('hidden');
+        _unmountPlayerPopover('subtitlePopover');
         if (typeof wakePlayerControls === 'function') wakePlayerControls();
       }
     }
@@ -1806,7 +1931,7 @@
     function closeSubtitlePopover() {
       const pop = document.getElementById('subtitlePopover');
       const wasOpen = Boolean(pop && !pop.classList.contains('hidden'));
-      if (pop) pop.classList.add('hidden');
+      _unmountPlayerPopover('subtitlePopover');
       if (wasOpen && typeof wakePlayerControls === 'function') wakePlayerControls();
     }
 
@@ -2718,8 +2843,11 @@
       userSettings.player.theaterMode = !userSettings.player.theaterMode;
       applyTheaterModeLayout(userSettings.player.theaterMode);
       saveUserSettings();
-      if (typeof syncPlayerOverlaySafeArea === 'function') {
-        requestAnimationFrame(syncPlayerOverlaySafeArea);
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          if (typeof syncPlayerOverlaySafeArea === 'function') syncPlayerOverlaySafeArea();
+          if (typeof syncPlayerControlBarLayout === 'function') syncPlayerControlBarLayout();
+        });
       }
     }
 
@@ -3111,6 +3239,7 @@
 
         _animePurgeModalResolver = resolve;
         modal.classList.remove('hidden');
+      if (typeof syncLanPinSettingsUI === 'function') syncLanPinSettingsUI();
       });
     }
 
@@ -3415,6 +3544,7 @@
         qrImg.removeAttribute('src');
       }
       modal.classList.remove('hidden');
+      if (typeof syncLanPinSettingsUI === 'function') syncLanPinSettingsUI();
 
       let resolvedUrl = '';
       try {
@@ -3508,22 +3638,23 @@
       closeSubtitlePopover();
       if (typeof closeToolsPopover === 'function') closeToolsPopover();
       if (typeof closePlayerSettingsPopover === 'function') closePlayerSettingsPopover();
+      if (typeof closePlayerBarOverflowPopover === 'function') closePlayerBarOverflowPopover();
       const pop = document.getElementById('capturePopover');
       if (!pop) return;
       const wasHidden = pop.classList.contains('hidden');
       if (wasHidden) {
         renderCapturePopover();
-        pop.classList.remove('hidden');
+        _mountPlayerPopover('capturePopover');
         if (typeof wakePlayerControls === 'function') wakePlayerControls();
       } else {
-        pop.classList.add('hidden');
+        _unmountPlayerPopover('capturePopover');
       }
     }
 
     function closeCapturePopover() {
       const pop = document.getElementById('capturePopover');
       const wasOpen = Boolean(pop && !pop.classList.contains('hidden'));
-      if (pop) pop.classList.add('hidden');
+      _unmountPlayerPopover('capturePopover');
       if (wasOpen && typeof wakePlayerControls === 'function') wakePlayerControls();
     }
 
@@ -3829,6 +3960,7 @@
       if (!modal) return;
       _mountModalForCurrentViewport(modal);
       modal.classList.remove('hidden');
+      if (typeof syncLanPinSettingsUI === 'function') syncLanPinSettingsUI();
       if (capBtn) {
         if (video && video.videoWidth && currentAnime) capBtn.classList.remove('hidden');
         else capBtn.classList.add('hidden');
@@ -4115,6 +4247,10 @@
       const btn = document.getElementById('toolsMenuBtn');
       const container = document.getElementById('playerContainer');
       if (!pop || pop.classList.contains('hidden')) return;
+      if (pop.classList.contains('ash-popover-portaled')) {
+        pop.style.maxHeight = '';
+        return;
+      }
       if (container && (container.classList.contains('ash-force-landscape') || container.classList.contains('ash-force-landscape-reverse'))) {
         pop.style.maxHeight = Math.max(160, Math.floor((window.innerWidth || 360) - 76)) + 'px';
         return;
@@ -4146,6 +4282,7 @@
       if (typeof closeSubtitlePopover === 'function') closeSubtitlePopover();
       if (typeof closeCapturePopover === 'function') closeCapturePopover();
       if (typeof closePlayerSettingsPopover === 'function') closePlayerSettingsPopover();
+      if (typeof closePlayerBarOverflowPopover === 'function') closePlayerBarOverflowPopover();
       const pop = document.getElementById('toolsPopover');
       const btn = document.getElementById('toolsMenuBtn');
       if (!pop) return;
@@ -4156,7 +4293,7 @@
         syncVideoFilterControlsUI();
         updatePipButtonUI(Boolean(document.pictureInPictureElement));
         if (typeof syncComfortToolsUI === 'function') syncComfortToolsUI();
-        pop.classList.remove('hidden');
+        _mountPlayerPopover('toolsPopover');
         positionToolsPopover();
         if (btn) btn.setAttribute('aria-expanded', 'true');
         if (typeof wakePlayerControls === 'function') wakePlayerControls();
@@ -4166,7 +4303,7 @@
           window.addEventListener('scroll', positionToolsPopover, { passive: true });
         }
       } else {
-        pop.classList.add('hidden');
+        _unmountPlayerPopover('toolsPopover');
         if (btn) btn.setAttribute('aria-expanded', 'false');
         if (typeof wakePlayerControls === 'function') wakePlayerControls();
       }
@@ -4176,7 +4313,7 @@
       const pop = document.getElementById('toolsPopover');
       const btn = document.getElementById('toolsMenuBtn');
       const wasOpen = Boolean(pop && !pop.classList.contains('hidden'));
-      if (pop) pop.classList.add('hidden');
+      _unmountPlayerPopover('toolsPopover');
       if (btn) btn.setAttribute('aria-expanded', 'false');
       if (wasOpen && typeof wakePlayerControls === 'function') wakePlayerControls();
     }
@@ -5984,6 +6121,151 @@
           el.classList.toggle('ash-bar-item-hidden', !visible);
         }
       });
+      syncPlayerControlBarLayout();
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(syncPlayerControlBarLayout);
+      }
+    }
+
+    const _PLAYER_BAR_OVERFLOW_CANDIDATES = [
+      { id: 'rotateScreenBtn', key: 'showRotateBtn', labelKey: 'player.bar_rotate', icon: 'refresh', action: () => cyclePlayerOrientation() },
+      { id: 'theaterBtn', key: 'showTheaterBtn', labelKey: 'settings.kb_theater', icon: 'tv', desktopOnly: true, action: () => toggleTheaterMode() },
+      { id: 'screenLockBtn', key: 'showScreenLockBtn', labelKey: 'settings.kb_screen_lock', icon: 'lock', action: (ev) => togglePlayerScreenLock(true, ev) },
+      { id: 'skipOpeningBtn', key: 'showSkipOpening', labelKey: 'player.bar_skip_op', icon: 'skipNext', action: () => skipOpening() },
+      { id: 'speedSelectWrap', key: 'showSpeedSelect', labelKey: 'player.bar_speed', icon: 'zap', action: () => { togglePlayerSettingsPopover(); openPlayerSettingsLayer('playback'); } },
+      { id: 'subtitleMenuWrap', key: 'showSubtitleBtn', labelKey: 'player.sub_btn', icon: 'subtitles', action: (ev) => toggleSubtitlePopover(ev) },
+      { id: 'captureMenuWrap', key: 'showCaptureBtn', labelKey: 'watch.capture_btn', icon: 'camera', action: (ev) => toggleCapturePopover(ev) },
+      { id: 'toolsMenuWrap', key: 'showToolsBtn', labelKey: 'watch.tools_btn', icon: 'sliders', action: (ev) => toggleToolsPopover(ev) },
+      { id: 'prevEpBtn', key: 'showPrevNext', labelKey: 'settings.kb_prev_ep', icon: 'skipBack', action: () => playAdjacentEpisode(-1) },
+      { id: 'nextEpBtn', key: 'showPrevNext', labelKey: 'settings.kb_next_ep', icon: 'skipNext', action: () => playAdjacentEpisode(1) },
+      { id: 'muteBtn', key: null, labelKey: 'settings.kb_mute', icon: 'volume', mobileOnlyOverflow: true, action: () => toggleMute() }
+    ];
+    let _overflowedPlayerBarItems = [];
+
+    function renderPlayerBarOverflowMenu() {
+      const listEl = document.getElementById('playerBarOverflowList');
+      if (!listEl) return;
+      listEl.innerHTML = '';
+      if (!_overflowedPlayerBarItems.length) return;
+      _overflowedPlayerBarItems.forEach(item => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full min-h-[34px] px-2.5 py-1.5 rounded-lg hover:bg-white/[0.08] text-xs font-medium text-zinc-200 hover:text-white flex items-center gap-2 transition text-left';
+        const labelText = (typeof t === 'function') ? t(item.labelKey) : item.labelKey;
+        const icoHtml = (typeof renderIcon === 'function') ? renderIcon(item.icon || 'sliders', 'w-3.5 h-3.5 text-zinc-400 shrink-0') : '';
+        btn.innerHTML = `${icoHtml}<span class="truncate">${escapeHtmlStr(labelText)}</span>`;
+        btn.onclick = (ev) => {
+          if (ev) ev.stopPropagation();
+          closePlayerBarOverflowPopover();
+          if (typeof item.action === 'function') item.action(ev);
+        };
+        listEl.appendChild(btn);
+      });
+    }
+
+    function syncPlayerControlBarLayout() {
+      const controls = document.getElementById('playerControls');
+      const row = document.getElementById('playerControlsRow');
+      const leftGroup = document.getElementById('playerControlsLeftGroup');
+      const rightGroup = document.getElementById('playerControlsRightGroup');
+      const overflowWrap = document.getElementById('playerBarOverflowWrap');
+      if (!controls || !row || !overflowWrap) return;
+
+      _PLAYER_BAR_OVERFLOW_CANDIDATES.forEach(item => {
+        const el = document.getElementById(item.id);
+        if (el && el.classList) el.classList.remove('ash-bar-overflowed');
+      });
+      controls.classList.remove('ash-bar-compact');
+      _overflowedPlayerBarItems = [];
+
+      const p = _ensurePlayerSettingsSchema();
+      const cb = (p && p.controlBar) || DEFAULT_PLAYER_CONTROL_BAR;
+      const vw = (typeof window !== 'undefined' && Number.isFinite(Number(window.innerWidth))) ? Number(window.innerWidth) : 1280;
+      const isMobile = vw < 640;
+
+      if (isMobile) {
+        _PLAYER_BAR_OVERFLOW_CANDIDATES.forEach(item => {
+          if (item.desktopOnly) return;
+          if (!item.key || cb[item.key] || item.id === 'captureMenuWrap' || item.id === 'toolsMenuWrap' || item.id === 'screenLockBtn' || item.id === 'subtitleMenuWrap') {
+            _overflowedPlayerBarItems.push(item);
+          }
+        });
+        overflowWrap.classList.toggle('ash-bar-item-hidden', _overflowedPlayerBarItems.length === 0);
+        if (row.clientWidth > 0 && row.scrollWidth > row.clientWidth + 2) {
+          controls.classList.add('ash-bar-compact');
+        }
+        renderPlayerBarOverflowMenu();
+        return;
+      }
+
+      overflowWrap.classList.add('ash-bar-item-hidden');
+      if (row.clientWidth <= 0) {
+        renderPlayerBarOverflowMenu();
+        return;
+      }
+
+      const rowOverflows = () => {
+        if (row.scrollWidth > row.clientWidth + 2) return true;
+        if (leftGroup && rightGroup && typeof leftGroup.getBoundingClientRect === 'function' && typeof rightGroup.getBoundingClientRect === 'function') {
+          const lr = leftGroup.getBoundingClientRect();
+          const rr = rightGroup.getBoundingClientRect();
+          if (lr.width > 0 && rr.width > 0 && lr.right > rr.left - 2) return true;
+        }
+        return false;
+      };
+
+      if (rowOverflows()) {
+        controls.classList.add('ash-bar-compact');
+      }
+
+      if (rowOverflows()) {
+        overflowWrap.classList.remove('ash-bar-item-hidden');
+        for (let i = 0; i < _PLAYER_BAR_OVERFLOW_CANDIDATES.length; i++) {
+          const item = _PLAYER_BAR_OVERFLOW_CANDIDATES[i];
+          if (item.mobileOnlyOverflow) continue;
+          const el = document.getElementById(item.id);
+          if (!el || el.classList.contains('ash-bar-item-hidden')) continue;
+          if (typeof getComputedStyle === 'function' && getComputedStyle(el).display === 'none') continue;
+          el.classList.add('ash-bar-overflowed');
+          _overflowedPlayerBarItems.push(item);
+          if (!rowOverflows()) break;
+        }
+        if (_overflowedPlayerBarItems.length === 0) {
+          overflowWrap.classList.add('ash-bar-item-hidden');
+        }
+      }
+      renderPlayerBarOverflowMenu();
+    }
+
+    function togglePlayerBarOverflowPopover(e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      if (typeof closeSubtitlePopover === 'function') closeSubtitlePopover();
+      if (typeof closeCapturePopover === 'function') closeCapturePopover();
+      if (typeof closeToolsPopover === 'function') closeToolsPopover();
+      if (typeof closePlayerSettingsPopover === 'function') closePlayerSettingsPopover();
+      const pop = document.getElementById('playerBarOverflowPopover');
+      const btn = document.getElementById('playerBarOverflowBtn');
+      if (!pop) return;
+      const wasHidden = pop.classList.contains('hidden');
+      if (wasHidden) {
+        renderPlayerBarOverflowMenu();
+        _mountPlayerPopover('playerBarOverflowPopover');
+        if (btn) btn.setAttribute('aria-expanded', 'true');
+        if (typeof wakePlayerControls === 'function') wakePlayerControls();
+      } else {
+        _unmountPlayerPopover('playerBarOverflowPopover');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+        if (typeof wakePlayerControls === 'function') wakePlayerControls();
+      }
+    }
+
+    function closePlayerBarOverflowPopover() {
+      const pop = document.getElementById('playerBarOverflowPopover');
+      const btn = document.getElementById('playerBarOverflowBtn');
+      const wasOpen = Boolean(pop && !pop.classList.contains('hidden'));
+      _unmountPlayerPopover('playerBarOverflowPopover');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+      if (wasOpen && typeof wakePlayerControls === 'function') wakePlayerControls();
     }
 
     function openPlayerSettingsLayer(layerName = 'root') {
@@ -6003,17 +6285,18 @@
       if (typeof closeSubtitlePopover === 'function') closeSubtitlePopover();
       if (typeof closeCapturePopover === 'function') closeCapturePopover();
       if (typeof closeToolsPopover === 'function') closeToolsPopover();
+      if (typeof closePlayerBarOverflowPopover === 'function') closePlayerBarOverflowPopover();
       const pop = document.getElementById('playerSettingsPopover');
       const btn = document.getElementById('playerSettingsBtn');
       if (!pop) return;
       const wasHidden = pop.classList.contains('hidden');
       if (wasHidden) {
         openPlayerSettingsLayer('root');
-        pop.classList.remove('hidden');
+        _mountPlayerPopover('playerSettingsPopover');
         if (btn) btn.setAttribute('aria-expanded', 'true');
         if (typeof wakePlayerControls === 'function') wakePlayerControls();
       } else {
-        pop.classList.add('hidden');
+        _unmountPlayerPopover('playerSettingsPopover');
         if (btn) btn.setAttribute('aria-expanded', 'false');
         if (typeof wakePlayerControls === 'function') wakePlayerControls();
       }
@@ -6023,7 +6306,7 @@
       const pop = document.getElementById('playerSettingsPopover');
       const btn = document.getElementById('playerSettingsBtn');
       const wasOpen = Boolean(pop && !pop.classList.contains('hidden'));
-      if (pop) pop.classList.add('hidden');
+      _unmountPlayerPopover('playerSettingsPopover');
       if (btn) btn.setAttribute('aria-expanded', 'false');
       if (wasOpen && typeof wakePlayerControls === 'function') wakePlayerControls();
     }
@@ -6187,8 +6470,10 @@
         if (key in p.controlBar) chk.checked = Boolean(p.controlBar[key]);
       });
 
-      const opScEl = document.getElementById('shortcutOpSkipText');
-      if (opScEl) opScEl.textContent = t('settings.kb_skip_opening_sec', { sec: p.opSkipSeconds });
+      const kbGrid = document.getElementById('keybindingsGrid');
+      if (kbGrid && kbGrid.childElementCount > 0 && typeof renderKeybindingsSettingsUI === 'function') {
+        renderKeybindingsSettingsUI();
+      }
       if (typeof renderGlobalSettingsModalUI === 'function') renderGlobalSettingsModalUI();
     }
 

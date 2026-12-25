@@ -29,7 +29,7 @@ jobs:
 
       - name: Check repo hygiene (no tracked runtime JSONs or secrets)
         run: |
-          python -c "import subprocess, sys; tracked = set(subprocess.check_output(['git', 'ls-files'], text=True).splitlines()); bad = sorted(tracked & {'library_config.json', 'user_state.json', 'enriched_cache.json', 'news_cache.json', 'aniskip_cache.json', 'ai_config.json', 'anilist_config.json', 'custom_metadata.json', 'anilist_account_cache.json', '.env'}); print('Tracked runtime files:', bad) if bad else print('Repo hygiene OK'); sys.exit(1 if bad else 0)"
+          python -c "import subprocess, sys; tracked = set(subprocess.check_output(['git', 'ls-files'], text=True).splitlines()); bad = sorted(tracked & {'library_config.json', 'user_state.json', 'enriched_cache.json', 'news_cache.json', 'aniskip_cache.json', 'ai_config.json', 'anilist_config.json', 'lan_auth.json', 'custom_metadata.json', 'anilist_account_cache.json', '.env'}); print('Tracked runtime files:', bad) if bad else print('Repo hygiene OK'); sys.exit(1 if bad else 0)"
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -41,7 +41,9 @@ jobs:
         run: bash -n start.sh stop.sh
 
       - name: Check JS syntax
-        run: node -e "const fs=require('fs'), cp=require('child_process'); for(const f of fs.readdirSync('static/js').filter(x=>x.endsWith('.js'))) cp.execFileSync(process.execPath, ['--check', 'static/js/'+f], {stdio:'inherit'})"
+        run: |
+          node -e "const fs=require('fs'), cp=require('child_process'); for(const f of fs.readdirSync('static/js').filter(x=>x.endsWith('.js'))) cp.execFileSync(process.execPath, ['--check', 'static/js/'+f], {stdio:'inherit'})"
+          python -B -c "import subprocess; from backend.pwa import build_service_worker_js; sw=build_service_worker_js(); subprocess.run(['node', '--check'], input=sw if isinstance(sw, bytes) else sw.encode('utf-8'), check=True)"
 
       - name: Verify standalone HTML parity
         run: python -B scripts/build_standalone.py --check

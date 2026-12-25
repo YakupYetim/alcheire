@@ -100,6 +100,31 @@
     .ash-watch-tabs-fade {
       background: linear-gradient(to left, #141417 28%, transparent);
     }
+    .ash-tabs-edge-fade {
+      background: linear-gradient(to left, #09090b 28%, transparent);
+    }
+    .ash-toolbar-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #e4e4e7;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+    .ash-toolbar-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+    }
+    .ash-img-shimmer {
+      position: relative;
+      background-color: #18181b;
+      background-image: linear-gradient(110deg, rgba(255, 255, 255, 0.02) 8%, rgba(255, 255, 255, 0.09) 18%, rgba(255, 255, 255, 0.02) 33%);
+      background-size: 200% 100%;
+      animation: ashShimmerWave 1.35s linear infinite;
+    }
+    @keyframes ashShimmerWave {
+      0% { background-position: 100% 0; }
+      100% { background-position: -100% 0; }
+    }
     .ash-ico {
       display: inline-block;
       width: 1em;
@@ -480,7 +505,9 @@
       .ash-card-poster,
       .ash-btn-primary,
       .ash-btn-secondary,
-      .alcheire-wordmark-img {
+      .alcheire-wordmark-img,
+      .ash-img-shimmer {
+        animation: none !important;
         transition: none !important;
       }
     }

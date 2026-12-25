@@ -1062,7 +1062,9 @@
           return;
         }
 
-        const updatedSubs = Array.isArray(data.subtitles) ? data.subtitles : [...subs, data.subtitle];
+        const updatedSubs = Array.isArray(data.subtitles)
+          ? data.subtitles
+          : (data && data.subtitle ? [...subs, data.subtitle] : subs);
         currentEpisode.subtitles = updatedSubs;
 
         // Re-attach tracks cleanly and switch active track immediately to translated Turkish

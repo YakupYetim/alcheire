@@ -278,6 +278,7 @@ def main():
         "aniskip_cache.json",
         "ai_config.json",
         "anilist_config.json",
+        "lan_auth.json",
         "custom_metadata.json",
         "anilist_account_cache.json",
         ".env",

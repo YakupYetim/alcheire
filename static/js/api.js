@@ -1,6 +1,220 @@
 
     if (typeof window !== 'undefined') {
       window.anilistTokenState = window.anilistTokenState || { hasToken: false, maskedToken: '' };
+      window.lanAuthState = window.lanAuthState || { pinEnabled: false, authenticated: true, isLocalhost: true, envManaged: false };
+    }
+
+    function _lanTr(key, fallback, vars) {
+      if (typeof t === 'function') {
+        const out = t(key, vars);
+        if (out && out !== key) return out;
+      }
+      let s = String(fallback || '');
+      if (vars && typeof vars === 'object') {
+        Object.keys(vars).forEach((k) => { s = s.replace(`{${k}}`, String(vars[k])); });
+      }
+      return s;
+    }
+
+    function _clearClientCachesForLock() {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem('animestreamhub_cached_library_v1');
+          localStorage.removeItem('animestreamhub_watch_history_v1');
+        }
+      } catch (_) {}
+      try {
+        if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+          caches.keys().then((keys) => {
+            keys.forEach((k) => {
+              if (k.includes('api') || k.includes('poster')) {
+                caches.delete(k).catch(() => {});
+              }
+            });
+          }).catch(() => {});
+        }
+      } catch (_) {}
+    }
+
+    function showLanPinGate(reasonMsg = '') {
+      if (typeof document === 'undefined') return;
+      _clearClientCachesForLock();
+      const modal = document.getElementById('lanPinGateModal');
+      if (modal) modal.classList.remove('hidden');
+      const errEl = document.getElementById('lanPinUnlockError');
+      if (errEl) errEl.textContent = String(reasonMsg || '');
+      const inp = document.getElementById('lanPinUnlockInput');
+      if (inp) {
+        inp.value = '';
+        setTimeout(() => { try { inp.focus(); } catch (_) {} }, 50);
+      }
+    }
+
+    function hideLanPinGate() {
+      if (typeof document === 'undefined') return;
+      const modal = document.getElementById('lanPinGateModal');
+      if (modal) modal.classList.add('hidden');
+      const errEl = document.getElementById('lanPinUnlockError');
+      if (errEl) errEl.textContent = '';
+    }
+
+    async function checkLanAuthStatus() {
+      const state = (typeof window !== 'undefined')
+        ? (window.lanAuthState = window.lanAuthState || { pinEnabled: false, authenticated: true, isLocalhost: true, envManaged: false })
+        : { pinEnabled: false, authenticated: true, isLocalhost: true, envManaged: false };
+      if (typeof isStandaloneFileMode === 'function' && isStandaloneFileMode()) return state;
+      try {
+        const res = await fetch('/api/lan-auth/status', { credentials: 'same-origin', cache: 'no-store' });
+        if (!res.ok) return state;
+        const data = await res.json().catch(() => ({}));
+        state.pinEnabled = Boolean(data.pinEnabled);
+        state.authenticated = Boolean(data.authenticated);
+        state.isLocalhost = Boolean(data.isLocalhost);
+        state.envManaged = Boolean(data.envManaged);
+      } catch (_) {}
+      return state;
+    }
+
+    async function submitLanPinUnlock(ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      const inp = document.getElementById('lanPinUnlockInput');
+      const btn = document.getElementById('lanPinUnlockSubmitBtn');
+      const errEl = document.getElementById('lanPinUnlockError');
+      const pin = inp ? String(inp.value || '').trim() : '';
+      if (pin.length < 4) {
+        if (errEl) errEl.textContent = _lanTr('lanPin.err_min', 'PIN must be at least 4 characters.');
+        return;
+      }
+      if (btn) btn.disabled = true;
+      if (errEl) errEl.textContent = '';
+      try {
+        const res = await fetch('/api/lan-auth/verify', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'Alcheire' },
+          body: JSON.stringify({ pin })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.authenticated) {
+          window.lanAuthState.authenticated = true;
+          window.lanAuthState.pinEnabled = Boolean(data.pinEnabled);
+          hideLanPinGate();
+          if (typeof window.onLanPinUnlocked === 'function') {
+            window.onLanPinUnlocked();
+          } else {
+            window.location.reload();
+          }
+          return;
+        }
+        if (res.status === 429) {
+          if (errEl) errEl.textContent = _lanTr('lanPin.err_locked', 'Too many attempts. Try again in {sec} seconds.', { sec: Number(data.retryAfter || 60) });
+        } else if (res.status === 401) {
+          if (errEl) errEl.textContent = _lanTr('lanPin.err_invalid', 'Incorrect PIN. Remaining attempts: {remaining}', { remaining: Number(data.remainingAttempts ?? 0) });
+        } else {
+          if (errEl) errEl.textContent = String(data.error || _lanTr('lanPin.err_generic', 'Verification failed. Please try again.'));
+        }
+      } catch (_) {
+        if (errEl) errEl.textContent = _lanTr('lanPin.err_generic', 'Verification failed. Please try again.');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function logoutLanPinSession() {
+      try {
+        await fetch('/api/lan-auth/logout', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'Alcheire' }
+        });
+      } catch (_) {}
+      if (typeof window !== 'undefined' && window.lanAuthState) {
+        window.lanAuthState.authenticated = false;
+      }
+      _clearClientCachesForLock();
+      if (typeof showFloatingToast === 'function') {
+        showFloatingToast(_lanTr('lanPin.toast_locked', 'Phone session locked.'));
+      }
+      showLanPinGate();
+    }
+
+    async function syncLanPinSettingsUI() {
+      const st = await checkLanAuthStatus();
+      const sec = document.getElementById('gsetLanPinSection');
+      const controls = document.getElementById('gsetLanPinControls');
+      const badge = document.getElementById('gsetLanPinStatusBadge');
+      const clearBtn = document.getElementById('gsetLanPinClearBtn');
+      const lockBtn = document.getElementById('gsetLanPinLockBtn');
+      const qrBadge = document.getElementById('mobileQrPinStatusBadge');
+      const qrManageBtn = document.getElementById('mobileQrManagePinBtn');
+
+      if (sec) sec.classList.toggle('hidden', !st.isLocalhost);
+      if (controls) controls.classList.toggle('hidden', Boolean(st.envManaged));
+      if (badge) {
+        if (st.envManaged) {
+          badge.textContent = _lanTr('lanPin.status_env', 'Env-managed');
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-950/50 border border-amber-700/60 text-amber-200';
+        } else if (st.pinEnabled) {
+          badge.textContent = _lanTr('lanPin.status_on', 'Active');
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-950/50 border border-emerald-700/60 text-emerald-200';
+        } else {
+          badge.textContent = _lanTr('lanPin.status_off', 'Off');
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-900 border border-zinc-700 text-zinc-400';
+        }
+      }
+      if (clearBtn) clearBtn.classList.toggle('hidden', !st.pinEnabled || Boolean(st.envManaged));
+      if (lockBtn) lockBtn.classList.toggle('hidden', Boolean(st.isLocalhost) || !st.pinEnabled || !st.authenticated);
+      if (qrBadge) {
+        qrBadge.textContent = st.pinEnabled
+          ? _lanTr('lanPin.qr_badge_on', 'PIN protection: Active (PIN is not included in the QR code)')
+          : _lanTr('lanPin.qr_badge_off', 'PIN protection: Off');
+      }
+      if (qrManageBtn) qrManageBtn.classList.toggle('hidden', !st.isLocalhost);
+    }
+
+    async function saveLanPinFromSettings() {
+      const inp = document.getElementById('gsetLanPinInput');
+      const pin = inp ? String(inp.value || '').trim() : '';
+      if (pin.length < 4 || pin.length > 32) {
+        if (typeof showFloatingToast === 'function') showFloatingToast(_lanTr('lanPin.err_min', 'PIN must be at least 4 characters.'));
+        return;
+      }
+      try {
+        const res = await apiFetch('/api/lan-auth/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'set', pin })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (typeof showFloatingToast === 'function') showFloatingToast(String(data.error || _lanTr('lanPin.err_generic', 'Operation failed.')));
+          return;
+        }
+        if (inp) inp.value = '';
+        await syncLanPinSettingsUI();
+        if (typeof showFloatingToast === 'function') showFloatingToast(_lanTr('lanPin.toast_saved', 'Wi-Fi PIN saved.'));
+      } catch (_) {
+        if (typeof showFloatingToast === 'function') showFloatingToast(_lanTr('lanPin.err_generic', 'Operation failed.'));
+      }
+    }
+
+    async function clearLanPinFromSettings() {
+      try {
+        const res = await apiFetch('/api/lan-auth/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'clear' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (typeof showFloatingToast === 'function') showFloatingToast(String(data.error || _lanTr('lanPin.err_generic', 'Operation failed.')));
+          return;
+        }
+        await syncLanPinSettingsUI();
+        if (typeof showFloatingToast === 'function') showFloatingToast(_lanTr('lanPin.toast_cleared', 'Wi-Fi PIN removed.'));
+      } catch (_) {
+        if (typeof showFloatingToast === 'function') showFloatingToast(_lanTr('lanPin.err_generic', 'Operation failed.'));
+      }
     }
 
     async function apiFetch(url, opts = {}) {
@@ -38,11 +252,21 @@
       }
 
       try {
-        return await fetch(url, {
+        const resp = await fetch(url, {
           ...restOpts,
+          credentials: restOpts.credentials || 'same-origin',
           headers,
           signal: ctrl ? ctrl.signal : externalSignal
         });
+        if (resp && resp.status === 401 && !String(url || '').includes('/api/lan-auth/')) {
+          try {
+            const errData = await resp.clone().json().catch(() => ({}));
+            if (errData && errData.errorCode === 'LAN_PIN_REQUIRED' && typeof showLanPinGate === 'function') {
+              showLanPinGate(errData.error || '');
+            }
+          } catch (_) {}
+        }
+        return resp;
       } finally {
         if (timer !== null) clearTimeout(timer);
         if (externalSignal && onExternalAbort && typeof externalSignal.removeEventListener === 'function') {

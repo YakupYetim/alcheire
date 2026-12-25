@@ -24,14 +24,34 @@ _WIN_RESERVED_DEVICES = {
 }
 
 
-def _is_valid_image_bytes(data: bytes) -> bool:
+def _detect_image_ext(data: bytes) -> Optional[str]:
     if not data or len(data) < 12:
-        return False
-    if data.startswith(b"\x89PNG\r\n\x1a\n") or data.startswith(b"\xff\xd8\xff"):
-        return True
+        return None
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpg"
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+def _is_valid_image_bytes(data: bytes) -> bool:
+    return _detect_image_ext(data) is not None
+
+
+def is_path_within(target_path: str, root_path: str, allow_equal: bool = True) -> bool:
+    """Safely checks if target_path resides inside root_path (handles drive roots and Windows case-insensitivity)."""
+    try:
+        real_root = os.path.normcase(os.path.realpath(root_path))
+        real_target = os.path.normcase(os.path.realpath(target_path))
+        if os.path.commonpath([real_root, real_target]) != real_root:
+            return False
+        if not allow_equal and real_target == real_root:
+            return False
         return True
-    return False
+    except (ValueError, OSError, TypeError):
+        return False
 
 
 def _is_public_global_ip(ip_obj: Any) -> bool:

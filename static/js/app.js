@@ -304,13 +304,39 @@
         renderCatalog();
         updateContinueWatchingHero();
       }
-      fetchLiveLibrary();
-      syncUserStateFromServer();
-      if (canSyncFromServer && typeof loadAiConfigFromServer === 'function') loadAiConfigFromServer();
-      if (canSyncFromServer && typeof syncAniListTokenFromServer === 'function') syncAniListTokenFromServer();
-      if (!(typeof isStandaloneFileMode === 'function' && isStandaloneFileMode())) {
-        fetchAnimeNews(false);
-        fetchScreenshotsCatalog(false);
+      const _startServerBootSync = () => {
+        fetchLiveLibrary();
+        syncUserStateFromServer();
+        if (canSyncFromServer && typeof loadAiConfigFromServer === 'function') loadAiConfigFromServer();
+        if (canSyncFromServer && typeof syncAniListTokenFromServer === 'function') syncAniListTokenFromServer();
+        if (!(typeof isStandaloneFileMode === 'function' && isStandaloneFileMode())) {
+          fetchAnimeNews(false);
+          fetchScreenshotsCatalog(false);
+        }
+      };
+
+      if (canSyncFromServer && typeof checkLanAuthStatus === 'function') {
+        if (isLocalHostClient()) {
+          if (typeof syncLanPinSettingsUI === 'function') syncLanPinSettingsUI();
+          _startServerBootSync();
+        } else {
+          window.onLanPinUnlocked = () => {
+            if (typeof syncLanPinSettingsUI === 'function') syncLanPinSettingsUI();
+            _startServerBootSync();
+          };
+          checkLanAuthStatus().then((st) => {
+            if (st && st.pinEnabled && !st.authenticated) {
+              if (typeof showLanPinGate === 'function') showLanPinGate();
+            } else {
+              if (typeof syncLanPinSettingsUI === 'function') syncLanPinSettingsUI();
+              _startServerBootSync();
+            }
+          }).catch(() => {
+            _startServerBootSync();
+          });
+        }
+      } else {
+        _startServerBootSync();
       }
       if (!_appBackgroundSyncIntervalId) {
         _appBackgroundSyncIntervalId = setInterval(() => {
@@ -328,6 +354,7 @@
 
       (function _initServerLifecycleHeartbeat() {
         if (typeof isStandaloneFileMode === 'function' && isStandaloneFileMode()) return;
+        if (!isLocalHostClient()) return;
         const tabClientId = 'tab-' + Math.random().toString(36).slice(2) + '-' + Date.now().toString(36);
         const sendHeartbeat = (evName, useBeacon = false) => {
           const payloadStr = JSON.stringify({ clientId: tabClientId, event: evName });
